@@ -119,6 +119,12 @@ pure Rust framing code with four scenes:
 4. Bit-exact zero-checkpoint rewind with live tick reversal and residual readout
    `MAX|DELTA| = 0.000000`.
 
+## License
+
+Tokamak-Rev is released under the same source-available proprietary license as
+Coyote-Apple and Bad Apple. See `LICENSE` for the full terms. For commercial
+licensing and permissions: savagetism@icloud.com.
+
 ## Foundational references
 
 1. H. Grad and H. Rubin, "Hydromagnetic equilibria and force-free fields",
