@@ -1,0 +1,11 @@
+[package]
+name = "tokamak-ane"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+mil_infer = "0.6.1"
+half = "2"
+
+[profile.release]
+opt-level = 2

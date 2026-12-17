@@ -1,0 +1,9 @@
+vector 0
+st.theta 3
+st.action 1
+st.eps 4
+st.island_w 2
+st.overlap 1
+st.chaos 0
+st.barrier 10
+st.resonance 5

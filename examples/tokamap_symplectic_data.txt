@@ -1,0 +1,23 @@
+name tokamap_symplectic
+lanes 8
+ticks 16
+field 0 theta
+field 1 action
+field 2 eps
+field 3 island_w
+field 4 overlap
+field 5 chaos
+field 6 barrier
+field 7 resonance
+matrix
+0 1 0 0 0 0 0 0
+-1 1 0 0 0 0 0 0
+0 0 1 1 0 0 0 0
+0 0 -1 0 0 0 0 0
+0 0 0 0 1 -1 0 0
+0 0 0 0 1 0 0 0
+0 0 0 0 0 0 1 -1
+0 0 0 0 0 0 1 0
+extra 0
+init
+3 1 4 2 1 0 10 5

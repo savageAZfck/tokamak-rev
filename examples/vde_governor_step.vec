@@ -1,0 +1,10 @@
+vector 0
+st.zp 18
+st.vz 0
+st.gz 6
+st.gin 12
+st.load 24
+st.sp 100
+st.coil 0
+st.pulse 0
+st.margin 0

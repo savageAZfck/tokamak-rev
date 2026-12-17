@@ -1,0 +1,8 @@
+/build/
+/artifacts/
+/coyote_out/
+tools/ane_tokamak/target/
+tools/verilog_export/target/
+*.o
+*.dSYM/
+.DS_Store

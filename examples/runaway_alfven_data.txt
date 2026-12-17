@@ -1,0 +1,27 @@
+name runaway_alfven
+lanes 10
+ticks 12
+field 0 etor
+field 1 dreicer
+field 2 avalanche
+field 3 re_energy
+field 4 dbphi
+field 5 n1
+field 6 wall_heat
+field 7 scatter
+field 8 peak
+field 9 total_energy
+matrix
+1 0 0 0 0 0 0 0 0 0
+0 1 0 0 0 0 0 0 0 0
+1 0 1 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 1 0 0
+0 0 0 0 0 -1 0 0 0 0
+0 0 0 0 1 1 0 0 0 0
+0 0 0 0 0 0 1 0 0 0
+-1 0 -1 -1 0 0 0 1 0 0
+0 0 0 0 0 0 0 0 1 0
+1 0 1 1 0 0 0 0 0 1
+extra 0
+init
+12 4 0 256 2 0 0 0 256 0

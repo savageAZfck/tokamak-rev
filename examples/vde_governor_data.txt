@@ -1,0 +1,25 @@
+name vde_governor
+lanes 9
+ticks 16
+field 0 zp
+field 1 vz
+field 2 gz
+field 3 gin
+field 4 load
+field 5 sp
+field 6 coil
+field 7 pulse
+field 8 margin
+matrix
+0 1 0 0 0 0 0 0 0
+-1 1 0 0 0 0 0 0 0
+0 0 0 0 1 0 0 0 0
+0 -1 0 1 0 0 0 0 0
+0 0 -1 0 1 0 0 0 0
+0 -1 0 0 0 1 0 0 0
+-2 0 0 0 0 0 1 0 0
+0 0 -1 0 0 0 0 1 0
+0 -1 0 1 0 0 0 0 1
+extra 0
+init
+18 0 6 12 24 100 0 0 0
