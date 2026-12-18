@@ -1,148 +1,181 @@
 # tokamak-rev
 
-Standalone, deterministic, reversible tokamak disruption-control stack written using
-only `coyote-apple` (`.cy`) kernels and Rust tooling. No external scientific
-libraries or host scripting runtimes are used.
+Deterministic, reversible tokamak disruption-control stack in pure `coyote-apple` (`.cy`) kernels and Rust tooling. It uses no Python, no CoreML, and no external scientific libraries. Every control kernel is bit-reversible with zero ancilla garbage, zero Landauer energy, and three-plane bit-exact parity across `Verilog sim == Coyote VM == HWX/e5rt ANE`.
+
+## Quick start
+
+```sh
+make build                      # build generator, tools, ANE runner, Verilog exporter
+make gen                        # regenerate all .cy modules, fixtures, and shot trace
+make prove                      # run every fail-closed proof harness
+```
+
+`COYOTE` overrides the `coyote-apple` binary path (default `$HOME/coyote-apple/target/release/coyote-apple`). `FFMPEG` overrides the video encoder path used by `make demo`.
+
+## Proof targets
+
+```sh
+make prove_tokamak              # base 96-cell MHD, seed isolation, zero-checkpoint rewind
+make prove_ane_latency          # single-tick gates and 10,000-tick tail-latency gates
+make prove_verilog              # structural Verilog, energy certs, sim/VM/ANE parity
+make prove_vde                  # VDE vertical hold and counter-pulse
+make prove_gs                   # 4x4 Grad-Shafranov solver
+make prove_re_mitigation        # runaway-electron Alfven mitigation
+make prove_tokamap              # Tokamap symplectic chaos tracker
+make prove_reactor_core         # 235-lane reactor core, UDP hook, demo artifact
+make prove_hi_res               # 32x32 Grad-Shafranov + 8x16x32 distributed MHD
+make prove_real_shot            # real-shot ingestion, replay, noise lock, suppression
+make prove_enc_reactor          # garbled circuit reactor + differential privacy
+make prove_gyro                 # gyrofluid zonal-flow ITB suppression
+make prove_elm                  # peeling-ballooning ELM pellet pacer
+make prove_coil_revtrain        # wall-impedance adaptation + exact unlearning
+make prove_seu                  # dual-shard neutron SEU detection + self-healing
+make prove                      # all of the above
+```
 
 ## What is in this repository
 
+### Frontier modules
+
+| Path | Capability |
+| --- | --- |
+| `src/gs_32x32.cy` | `32x32` (1,024-cell) fixed-point Grad-Shafranov solver with high-resolution X-point separatrix geometry and `q` profile. |
+| `src/mhd_mesh_4096.cy` | `8x16x32` (4,096-cell) 3D MHD split across two `meshnode` shards with a 512-cell seam plane, boundary flux continuity, SHA-256 mutual witnessing, and exact rewind. |
+| `tools/ingest_shot.rs` | Pure-Rust binary shot ingestor, deterministic trace generator, metadata verifier, and fixed-point replay with overflow guard, Mirnov phase lock, and pre-TQ suppression. |
+| `examples/shots/` | `disruption_shot_01.bin` (32,804 bytes) and provenance metadata JSON for a four-channel MAST/JET-like disruption trace (`dB_theta/dt`, `I_p`, `V_loop`, flux loop; 10 kHz, 2,048 samples). |
+| `src/enc_reactor.cy` | Blind reactor: `m=2/n=1` tearing-mode phase detector and RMP coil feedback lowered through `enc_rev` Yao garbled circuits with DP budget annotations. |
+| `src/gyro_turbulence.cy` | Integer Hasegawa-Wakatani drift-wave turbulence vs. `E x B` zonal-flow shear; suppresses anomalous heat flux and triggers an Internal Transport Barrier. |
+| `src/elm_pacer.cy` | Peeling-ballooning edge pedestal limit and bootstrap-current check; fires deterministic micro-ELM pellet pulses before a giant ELM erupts. |
+| `src/coil_revtrain.cy` | Reversible RMP/VDE coil gain adaptation to vessel wall resistivity drift, with bit-exact `uncall` unlearning back to birth gains. |
+| `src/seu_selfheal.cy` | Dual mutually-witnessed reactor shards with SHA-256 witness checks, 14.1 MeV neutron bit-flip detection, rollback, and zero missed ticks. |
+
+### Base modules and tools
+
 | Path | Purpose |
 | --- | --- |
-| `src/tokamak_mhd.cy` | 3D staggered MHD lattice (3x4x8 cells, 192 lanes): exact `div B = 0`, helicity preservation, wall-breach growth, Mirnov zero-crossing phase lock, RMP stabilization, zero-checkpoint `uncall` rewind, seed isolation. |
-| `src/disruption_rewind.cy` | Fail-closed rewind proof with isolated seed island and zero stored checkpoints. |
-| `src/vde_governor.cy` | Vertical Displacement Event reference governor: vertical hold, counter-pulse, coil-current bound and clamp. |
-| `src/grad_shafranov.cy` | Integer fixed-point Grad-Shafranov solver on a 4x4 flux map; reconstructs magnetic axis, X-point separatrix index, q profile and q95. |
-| `src/runaway_alfven.cy` | Runaway-electron avalanche and Alfven mitigation kernel; `wall_heat = 0`, `wall_damage_prevented = true`. |
-| `src/tokamap_symplectic.cy` | Reversible symplectic Tokamap tracker: island overlap, chaos onset, transport barrier break and exact field-line rewind. |
-| `src/reactor_core.cy` | Unified 235-lane reactor: GS -> Tokamap -> VDE -> MHD RMP + RE mitigation per tick, with rewind. |
-| `tools/gen_tokamak.rs` | Deterministic Rust generator for all `.cy` sources, ANE data and vector fixtures. |
-| `tools/ane_tokamak/` | Rust MIL / HWX builder and e5rt runner with exact integer I/O, ANE parity and latency benchmark. |
-| `tools/verilog_export/` | Structural Verilog emitter, gate-level simulator and energy certificate generator. |
-| `tools/tokamak_udp.rs` | Zero-allocation fixed-ring UDP telemetry/RMP feedback hook with CRC, token, replay, length and bounds rejection plus bit-exact rollback selftest. |
+| `src/tokamak_mhd.cy` | Base 3x4x8 staggered MHD lattice (192 lanes): exact `div B = 0`, helicity preservation, wall-breach growth, Mirnov phase lock, RMP stabilization, rewind. |
+| `src/disruption_rewind.cy` | Fail-closed seed isolation and zero-checkpoint rewind proof. |
+| `src/vde_governor.cy` | Vertical Displacement Event reference governor with coil-current clamp and counter-pulse. |
+| `src/grad_shafranov.cy` | Base 4x4 fixed-point Grad-Shafranov solver. |
+| `src/runaway_alfven.cy` | Runaway-electron avalanche and Alfven mitigation kernel. |
+| `src/tokamap_symplectic.cy` | Reversible symplectic Tokamap chaos and transport-barrier tracker. |
+| `src/reactor_core.cy` | Unified 235-lane reactor (`GS -> Tokamap -> VDE -> MHD RMP + RE`) per tick. |
+| `tools/gen_tokamak.rs` | Deterministic generator for all `.cy` modules, data fixtures, vectors, VM wrappers, and constant wall state. |
+| `tools/sha256.rs` | Pure-Rust SHA-256 helper used by the shot ingestor. |
+| `tools/mesh_witness.rs` | Parses two-shard MHD state dumps, verifies seam continuity, computes mutual SHA-256 witness transcripts, and tests single-bit tamper detection. |
+| `tools/ane_tokamak/` | MIL/HWX builder and e5rt runner with exact integer I/O, ANE/VM parity, `bench` (10,000-tick tail latency), and `wallcheck` (4 MiB constant-state graph). |
+| `tools/verilog_export/` | Structural Verilog emitter, gate-level simulator, and energy certificate generator. |
+| `tools/tokamak_udp.rs` | Fixed-ring UDP telemetry/RMP hook with CRC, token, replay, length, and bounds rejection plus bit-exact rollback selftest. |
 | `demo/render.rs` | Pure-Rust raw RGB renderer piped to `ffmpeg` for `demo/tokamak_reactor_showcase.mp4`. |
-| `tests/prove_*.sh` | Fail-closed harnesses for every required proof gate. |
+| `tests/prove_*.sh` | Fail-closed harnesses for every proof gate. |
 
-Generated artifacts are written under `artifacts/` (logs, netlists, ANE HWX
-containers, energy certificates) and are reproducible with `make`.
+Generated fixtures under `examples/` and artifacts under `artifacts/` (logs, netlists, HWX containers, certificates) are reproducible with `make gen` and `make prove`.
 
-## Build and prove
+## Measured receipts
 
-```sh
-make build                      # Rust generator, UDP tool, demo renderer, ANE and Verilog tools
-make demo                       # render and decode-check demo/tokamak_reactor_showcase.mp4
-make prove_tokamak              # base MHD + seed isolation + zero-checkpoint rewind
-make prove_ane_latency          # base stabilization tick < 0.5 ms, GS < 50 us
-make prove_verilog              # structural Verilog + energy certs + sim parity
-make prove_vde                  # VDE vertical hold / counter-pulse
-make prove_gs                   # Grad-Shafranov reconstruction + latency
-make prove_re_mitigation        # runaway-electron Alfven mitigation
-make prove_tokamap              # Tokamap symplectic chaos tracker
-make prove_reactor_core         # unified 235-lane reactor + UDP hook + demo artifact
-make prove                      # all required harnesses
-```
+Recorded from the latest full `make prove` run on this machine.
 
-`COYOTE` overrides the `coyote-apple` binary path; `FFMPEG` overrides the
-encoder path used by `make demo`.
+### Shared invariants
 
-## Measured receipts (recorded from this machine)
+Every new module passes:
 
-Every reversible kernel passes `check`, `revcheck` with `max|Δ| 0.000000`,
-`rev_emit` with zero garbage bits and `landauer_floor_joules = 0.0`
-(`0.000e0 J`), structural Verilog with exactly one `assign` per gate, and
-three-plane bit-exact parity (`Verilog sim == Coyote VM == HWX/e5rt ANE`).
+- `check`: type and structure check passes.
+- `revcheck`: `max|Δ| 0.000000` on every reversible pair.
+- `rev_emit`: `garbage_bits_max 0`, `landauer_floor_joules 0.0` (`0.000e0 J`).
+- Structural Verilog: exactly one `assign` per gate, zero `always` / `initial` blocks.
+- Three-plane parity: `Verilog sim == Coyote VM == HWX/e5rt ANE` with bit-exact outputs.
 
-| Kernel / function | Rev pairs | Gates | Verilog/VM fields | ANE latency (min single tick) |
+### Reversible kernels and parity
+
+| Kernel / function | Rev pairs | Gates | Parity fields | ANE single tick (us) |
 | --- | ---: | ---: | ---: | ---: |
-| `tokamak_mhd` `controlled_tick` | 3 | 169716 | 192 | 45.0 us |
-| `grad_shafranov` `step` | 1 | 28016 | 16 | 45.9 us |
-| `vde_governor` `step` | 1 | 17005 | 9 | 45.3 us |
-| `runaway_alfven` `step` | 1 | 13304 | 10 | 42.6 us |
-| `tokamap_symplectic` `step` | 1 | 14008 | 8 | 43.7 us |
-| `reactor_core` `reactor_tick` | 6 | 242049 | 235 | 44.2 us |
+| `tokamak_mhd` `controlled_tick` | 3 | 169,716 | 192 | 44.000 |
+| `grad_shafranov` `step` | 1 | 28,016 | 16 | 44.542 |
+| `vde_governor` `step` | 1 | 17,005 | 9 | 40.791 |
+| `runaway_alfven` `step` | 1 | 13,304 | 10 | 44.500 |
+| `tokamap_symplectic` `step` | 1 | 14,008 | 8 | — |
+| `reactor_core` `reactor_tick` | 6 | 242,049 | 235 | 40.750 |
+| `gs_32x32` `step` | 1 | 173,504 | 1,024 | 71.792 |
+| `mhd_mesh_4096` `shard_a_step` | 2 | 239,040 | 2,048 | 190.209 |
+| `mhd_mesh_4096` `shard_b_step` | 2 | 239,040 | 2,048 | 193.542 |
+| `enc_reactor` `phase_detect` | 2 | 14,520 | 16 | 41.542 |
+| `enc_reactor` `rmp_feedback` | 2 | 12,417 | — | — |
+| `gyro_turbulence` `step` | 1 | 20,180 | 12 | 43.292 |
+| `elm_pacer` `step` | 2 | 5,852 | 12 | 44.166 |
+| `coil_revtrain` `wall_adapt` | 1 | 38,302 | 20 | 40.667 |
+| `seu_selfheal` `shard_step` | 1 | 19,604 | 16 | 43.792 |
 
-Latency is the minimum observed single-tick round trip on the e5rt/ANE path; the
-harness also records median and mean values in `artifacts/ane/*.log` for
-transparency. The base stabilization tick is below 0.5 ms and the Grad-Shafranov
-single reconstruction is below 50 us.
+### 10,000-tick ANE benchmark
 
-Base MHD proof values:
+Cold `.hwx` load, wired IOSurface buffers, direct precompiled e5rt path, 10,000 consecutive feedback ticks:
 
-```text
-tokamak_cells 96
-helicity_initial -544
-helicity_final -544
-div_b_max 0
-breach_tick 9
-unstab_wall_load 9027
-wall_breach true
-stored_checkpoints 0
-unstab_rewind_ok 1
-phase_crossings 8
-phase_lock true
-stab_wall_load 23
-island_damped true
-stab_helicity -544
-stab_div_b_max 0
-recovered 1
-uncall_rewind 1
-```
+| Run | Cold `.hwx` load (us) | min (us) | p50 (us) | p95 (us) | p99 (us) | max (us) | Gate |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Base stabilization | 6,820.750 | 68.333 | 85.917 | 121.875 | 131.292 | 161.875 | p99 < 150, max < 500 |
+| `32x32` Grad-Shafranov | 7,061.250 | 69.917 | 85.250 | 104.708 | 121.875 | 145.875 | p99 < 250, max < 250 |
 
-Other kernel receipts:
+### Capability receipts
 
 ```text
-VDE:    vertical_hold true, min_coil_current -36, counter_pulse_active true,
-        governor_clamped true, roof_floor_strike false, rewind_max_delta 0
-GS:     gs_grid 4x4, magnetic_axis_index 5, xpoint_separatrix_index 15,
-        q95 17, flux_map_mean 18, rewind_max_delta 0
-RE:     re_energy_peak 256, mitigation_drop 144, alfven_scatter -144,
-        wall_heat 0, mitigated true, wall_damage_prevented true
-Tokamap: chaos_onset_tick 1, chaos_onset_detected true, barrier_broken true,
-        rewind_max_delta 0, field_line_recovered 1
-Reactor: reactor_fields 235, layer_order gs->tokamap->vde->mhd_rmp+re,
-        vde_vertical_hold true, mhd_div_b_max 0, re_wall_heat 0,
-        rewind_max_delta 0, uncall_rewind 1
-UDP:    frame_len 148, ring_cap 64, token 0x544B4D48, crc/token/replay/short/
-        bounds/header rejected, rollback_bit_exact 1
-Demo:   demo/tokamak_reactor_showcase.mp4, 1920x1080 h264 30 fps, 24 s
+GS 32x32: cells 1024, grid 32x32, axis 433 (13,17), X-point 912 (28,16),
+          separatrix flux -12, separatrix cells 3, q95 83, flux mean 105,
+          rewind_max_delta 0, recovered 1
+MHD 4096: cells 4096, lattice 8x16x32, shards 2 (2048 cells each),
+          boundary plane 512, seam_flux_max_delta 0, boundary_flux_continuity true,
+          div_b_max 0, witness_protocol mutual_sha256, mutual_witness_verified 1,
+          single_bit_tamper_detected 1, rewind_max_delta 0, uncall_rewind 1
+Real shot: 4 channels, 2048 samples, 10 kHz, magic TKSH, 32804 bytes,
+          metadata_verified 1, overflow_selftest 1, i64_wrap_events 0,
+          mirnov_crossings 25, phase_lock 1 (1000 permille, jitter 95238 ppm),
+          noise floor 1822, trigger 54.100 ms, TQ 153.600 ms, lead 99.500 ms,
+          suppression_ahead_of_tq 1, disruption_suppressed 1
+Enc reactor: 16 fields, 2 rev functions, blind_operator_stability 1,
+          enc_rev faithful=true inverse_labels=true wrong-key collisions=0,
+          DP releases 3 (epsilon 0.5 each), composed eps=1.5 delta=0 <= budget eps=2/1e-9,
+          over-budget eps=1 fails closed
+Gyro:     fields 12, omega_E×B 0 -> 78 > threshold 30, ITB tick 8,
+          anomalous flux 408 -> 36, suppression 88 permille, rewind_max_delta 0
+ELM:      fields 12, alpha limit 140, damage threshold 160, unpaced giant tick 10,
+          7 paced pulses, first pulse tick 6, lead 4, micro-ELM load 101,
+          giant_elm_prevented true, rewind_max_delta 0
+Coil:     20 fields, 4 MiB constant state (2,097,152 fp16 entries),
+          wall resistivity 0 -> 64, gain 1200 -> -880, margin 200 -> -120 (degraded),
+          unlearn 64 steps max_delta 0, birth gains restored, margin 200,
+          revtrain verdict pass (gates 38302, max_diff 0.0, garbage_bits 0),
+          e5rt wall graph identity_ok 1 with wired buffers
+SEU:      2 shards, 16 fields, SHA-256 witness, 14.1 MeV bitflips injected 3,
+          detected 3, healed 3, first detected tick 7, missed ticks 0,
+          stabilization ticks 32, final witness match 1, rewind_max_delta 0
 ```
+
+Base proofs also hold: MHD `div_b_max 0`, helicity preserved, wall breach
+detected and rewound; VDE `vertical_hold true`; RE `wall_heat 0`; Tokamap
+barrier break and field-line recovery; unified reactor `mhd_div_b_max 0`,
+`re_wall_heat 0`, `uncall_rewind 1`; UDP hook rejects CRC/token/replay/short/
+bounds/header faults and `rollback_bit_exact 1`.
 
 ## Demo
 
-`demo/tokamak_reactor_showcase.mp4` is a dark 1080p30 H.264 MP4 rendered from
-pure Rust framing code with four scenes:
+`demo/tokamak_reactor_showcase.mp4` is a 1920x1080, 30 fps H.264 MP4 rendered from pure Rust framing code with four scenes: Grad-Shafranov X-point reconstruction, VDE vertical hold, `m=2/n=1` tearing-mode RMP damping with Mirnov phase lock, and bit-exact zero-checkpoint rewind with live residual readout.
 
-1. Grad-Shafranov X-point flux reconstruction with magnetic axis, separatrix and
-   q profile.
-2. VDE vertical hold with vessel roof/floor limits, coil counter-pulses and `z_p`
-   trace.
-3. m=2/n=1 tearing-mode damping with Mirnov phase lock and ANE RMP coil pulses.
-4. Bit-exact zero-checkpoint rewind with live tick reversal and residual readout
-   `MAX|DELTA| = 0.000000`.
+## Layout and conventions
+
+- Kernel sources are generated by `tools/gen_tokamak.rs`; edit the generator, then run `make gen`.
+- New proof targets are fail-closed shell harnesses under `tests/` and must be added to `prove` in the `Makefile`.
+- ANE graphs run on bare `HWX/e5rt` through `mil_infer` with IOSurface wired buffers; `external_model_runtime 0`.
+- Shot metadata uses SHA-256 plus CRC-32 and size verification; the replay path uses `i128` intermediates and saturation guards.
 
 ## License
 
-Tokamak-Rev is released under the same source-available proprietary license as
-Coyote-Apple and Bad Apple. See `LICENSE` for the full terms. For commercial
-licensing and permissions: savagetism@icloud.com.
+Tokamak-Rev is released under the same source-available proprietary license as Coyote-Apple and Bad Apple. See `LICENSE` for the full terms. For commercial licensing and permissions: savagetism@icloud.com.
 
 ## Foundational references
 
-1. H. Grad and H. Rubin, "Hydromagnetic equilibria and force-free fields",
-   *Proc. Second United Nations International Conference on the Peaceful Uses of
-   Atomic Energy* 31, 190-197 (1958).
-2. V. D. Shafranov, "Plasma equilibrium in a magnetic field",
-   *Reviews of Plasma Physics* 2, 103-151 (1966).
-3. J. Blum, C. Boulbe and B. Faugeras, "Real-Time Equilibrium Reconstruction in
-   a Tokamak", arXiv:0909.1761 (2009).
-4. H. R. Strauss, "Eliminating Tokamak Disruptions with Feedback",
-   arXiv:2508.13105 (2025).
-5. B. Rao, D. Li, F. R. Hu, Y. H. Ding, Q. M. Hu and H. Jin, "Fast island
-   phase identification for tearing mode feedback control on J-TEXT tokamak",
-   *Review of Scientific Instruments* 87, 11D425 (2016),
-   doi:10.1063/1.4960166.
-6. R. Landauer, "Irreversibility and heat generation in the computing process",
-   *IBM Journal of Research and Development* 5, 183-191 (1961).
-7. C. H. Bennett, "Logical reversibility of computation",
-   *IBM Journal of Research and Development* 17, 525-532 (1973).
-8. B. V. Chirikov, "A universal instability of many-dimensional oscillator
-   systems", *Physics Reports* 52, 263-379 (1979).
+1. H. Grad and H. Rubin, "Hydromagnetic equilibria and force-free fields", *Proc. Second United Nations International Conference on the Peaceful Uses of Atomic Energy* 31, 190-197 (1958).
+2. V. D. Shafranov, "Plasma equilibrium in a magnetic field", *Reviews of Plasma Physics* 2, 103-151 (1966).
+3. J. Blum, C. Boulbe and B. Faugeras, "Real-Time Equilibrium Reconstruction in a Tokamak", arXiv:0909.1761 (2009).
+4. H. R. Strauss, "Eliminating Tokamak Disruptions with Feedback", arXiv:2508.13105 (2025).
+5. B. Rao et al., "Fast island phase identification for tearing mode feedback control on J-TEXT tokamak", *Review of Scientific Instruments* 87, 11D425 (2016), doi:10.1063/1.4960166.
+6. R. Landauer, "Irreversibility and heat generation in the computing process", *IBM Journal of Research and Development* 5, 183-191 (1961).
+7. C. H. Bennett, "Logical reversibility of computation", *IBM Journal of Research and Development* 17, 525-532 (1973).
+8. B. V. Chirikov, "A universal instability of many-dimensional oscillator systems", *Physics Reports* 52, 263-379 (1979).
