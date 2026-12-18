@@ -9,7 +9,7 @@ endif
 .PHONY: all build gen demo prove prove_tokamak prove_ane_latency prove_verilog \
         prove_vde prove_gs prove_re_mitigation prove_tokamap prove_reactor_core \
         prove_hi_res prove_real_shot prove_enc_reactor prove_gyro prove_elm \
-        prove_coil_revtrain prove_seu clean
+        prove_coil_revtrain prove_seu demo_hq clean
 
 all: prove
 
@@ -20,6 +20,7 @@ build:
 	rustc -O tools/ingest_shot.rs -o build/ingest_shot
 	rustc -O tools/mesh_witness.rs -o build/mesh_witness
 	rustc -O demo/render.rs -o build/render
+	rustc -O --edition 2021 demo/render_hq.rs -o build/render_hq
 	cd tools/ane_tokamak && cargo build --release --offline
 	cd tools/verilog_export && cargo build --release --offline
 	chmod +x tests/*.sh
@@ -32,6 +33,11 @@ demo: build
 	mkdir -p demo
 	FFMPEG="$(FFMPEG)" ./build/render demo/tokamak_reactor_showcase.mp4
 	@if [ -n "$(FFMPEG)" ]; then FFMPEG="$(FFMPEG)" bash tests/prove_demo.sh; else echo "ffmpeg not found; set FFMPEG"; exit 1; fi
+
+demo_hq: build
+	mkdir -p demo
+	@if [ ! -f demo/fonts/display.bin ] || [ ! -f demo/fonts/medium.bin ] || [ ! -f demo/fonts/mono.bin ]; then swift demo/gen_font_atlas.swift demo/fonts; fi
+	FFMPEG="$(FFMPEG)" ./build/render_hq demo/tokamak_reactor_showcase_4k60.mp4
 
 prove_tokamak: build
 	COYOTE="$(COYOTE)" bash tests/prove_tokamak.sh
