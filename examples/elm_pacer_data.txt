@@ -1,0 +1,31 @@
+name elm_pacer
+lanes 12
+ticks 20
+field 0 alpha
+field 1 alpha_crit
+field 2 jbs
+field 3 jcrit
+field 4 pgrade
+field 5 pellet
+field 6 micro
+field 7 divertor
+field 8 damage
+field 9 pellets_used
+field 10 one
+field 11 bias
+matrix
+1 0 0 0 1 0 0 0 0 0 0 0
+0 1 0 0 0 0 0 0 0 0 0 0
+0 0 1 0 1 0 0 0 0 0 1 0
+0 0 0 1 0 0 0 0 0 0 0 0
+0 0 0 0 1 0 0 0 0 0 1 0
+0 0 0 0 0 1 0 0 0 0 0 0
+0 0 0 0 0 0 1 0 0 0 0 0
+0 0 0 0 0 0 1 1 0 0 0 0
+0 0 0 0 0 0 0 0 1 0 0 0
+0 0 0 0 0 0 0 0 0 1 0 0
+0 0 0 0 0 0 0 0 0 0 1 0
+0 0 0 0 0 0 0 0 0 0 0 1
+extra 0
+init
+30 140 200 1000 8 48 0 0 160 0 1 1

@@ -1,0 +1,17 @@
+vector 0
+st.psi0 12
+st.psi1 -7
+st.coil 9
+st.vfield 14
+st.density 5
+st.temp 21
+st.current 8
+st.q95 17
+st.wall_load 6
+st.control 11
+st.island 13
+st.zonal 10
+st.sensor0 4
+st.sensor1 15
+st.sensor2 3
+st.sensor3 19

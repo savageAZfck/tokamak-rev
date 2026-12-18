@@ -1,0 +1,17 @@
+vector 0
+st.mirnov_0 12
+st.mirnov_1 -5
+st.mirnov_2 7
+st.mirnov_3 -3
+st.mag_axis_r 13
+st.mag_axis_c 16
+st.q95 4
+st.flux_sep 120
+st.phase_m2n1 8
+st.crossing 2
+st.rmp_coil 18
+st.vde_coil 9
+st.island_amp 60
+st.error_field 14
+st.stability_margin 80
+st.mode_lock 1

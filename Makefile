@@ -7,7 +7,9 @@ FFMPEG := $(firstword $(wildcard $(HOME)/Library/*/*/lib/*/site-packages/imageio
 endif
 
 .PHONY: all build gen demo prove prove_tokamak prove_ane_latency prove_verilog \
-        prove_vde prove_gs prove_re_mitigation prove_tokamap prove_reactor_core clean
+        prove_vde prove_gs prove_re_mitigation prove_tokamap prove_reactor_core \
+        prove_hi_res prove_real_shot prove_enc_reactor prove_gyro prove_elm \
+        prove_coil_revtrain prove_seu clean
 
 all: prove
 
@@ -15,6 +17,8 @@ build:
 	mkdir -p build artifacts/ane artifacts/verilog artifacts/logs artifacts/certs
 	rustc -O tools/gen_tokamak.rs -o build/gen_tokamak
 	rustc -O tools/tokamak_udp.rs -o build/tokamak_udp
+	rustc -O tools/ingest_shot.rs -o build/ingest_shot
+	rustc -O tools/mesh_witness.rs -o build/mesh_witness
 	rustc -O demo/render.rs -o build/render
 	cd tools/ane_tokamak && cargo build --release --offline
 	cd tools/verilog_export && cargo build --release --offline
@@ -22,6 +26,7 @@ build:
 
 gen: build
 	./build/gen_tokamak "$(ROOT)" > /dev/null
+	./build/ingest_shot gen examples/shots > /dev/null
 
 demo: build
 	mkdir -p demo
@@ -52,7 +57,29 @@ prove_tokamap: build
 prove_reactor_core: demo build
 	COYOTE="$(COYOTE)" bash tests/prove_reactor_core.sh
 
-prove: prove_tokamak prove_ane_latency prove_verilog prove_vde prove_gs prove_re_mitigation prove_tokamap prove_reactor_core
+prove_hi_res: build
+	COYOTE="$(COYOTE)" bash tests/prove_hi_res.sh
+
+prove_real_shot: build
+	COYOTE="$(COYOTE)" bash tests/prove_real_shot.sh
+
+prove_enc_reactor: build
+	COYOTE="$(COYOTE)" bash tests/prove_enc_reactor.sh
+
+prove_gyro: build
+	COYOTE="$(COYOTE)" bash tests/prove_gyro.sh
+
+prove_elm: build
+	COYOTE="$(COYOTE)" bash tests/prove_elm.sh
+
+prove_coil_revtrain: build
+	COYOTE="$(COYOTE)" bash tests/prove_coil_revtrain.sh
+
+prove_seu: build
+	COYOTE="$(COYOTE)" bash tests/prove_seu.sh
+
+prove: prove_tokamak prove_ane_latency prove_verilog prove_vde prove_gs prove_re_mitigation prove_tokamap prove_reactor_core \
+       prove_hi_res prove_real_shot prove_enc_reactor prove_gyro prove_elm prove_coil_revtrain prove_seu
 	@echo "ALL TOKAMAK-REV HARNESSES PASS"
 
 clean:

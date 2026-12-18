@@ -1,0 +1,31 @@
+name gyro_turbulence
+lanes 12
+ticks 12
+field 0 n0
+field 1 n1
+field 2 n2
+field 3 n3
+field 4 phi0
+field 5 phi1
+field 6 phi2
+field 7 phi3
+field 8 zf
+field 9 shear
+field 10 heat
+field 11 drive
+matrix
+1 1 0 0 0 0 0 0 0 0 0 0
+-1 0 0 0 0 0 0 0 0 0 0 0
+0 0 1 1 0 0 0 0 0 0 0 0
+0 0 -1 0 0 0 0 0 0 0 0 0
+0 0 0 0 1 1 0 0 0 0 0 0
+0 0 0 0 -1 0 0 0 0 0 0 0
+0 0 0 0 0 0 1 1 0 0 0 0
+0 0 0 0 0 0 -1 0 0 0 0 0
+0 0 0 0 0 0 0 0 1 0 0 1
+0 0 0 0 0 0 0 0 1 1 0 0
+1 1 0 0 0 0 0 0 -1 -1 1 0
+0 0 0 0 0 0 0 0 0 0 0 1
+extra 0
+init
+9 0 0 7 5 0 0 4 1 0 400 1

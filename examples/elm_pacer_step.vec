@@ -1,0 +1,13 @@
+vector 0
+st.alpha 30
+st.alpha_crit 140
+st.jbs 200
+st.jcrit 1000
+st.pgrade 8
+st.pellet 48
+st.micro 0
+st.divertor 0
+st.damage 160
+st.pellets_used 0
+st.one 1
+st.bias 1

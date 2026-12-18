@@ -1,0 +1,39 @@
+name enc_reactor
+lanes 16
+ticks 8
+field 0 mirnov_0
+field 1 mirnov_1
+field 2 mirnov_2
+field 3 mirnov_3
+field 4 mag_axis_r
+field 5 mag_axis_c
+field 6 q95
+field 7 flux_sep
+field 8 phase_m2n1
+field 9 crossing
+field 10 rmp_coil
+field 11 vde_coil
+field 12 island_amp
+field 13 error_field
+field 14 stability_margin
+field 15 mode_lock
+matrix
+1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+-1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+0 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0
+0 0 -1 0 0 0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0
+1 0 -1 0 0 0 0 0 1 0 0 0 0 0 0 0
+0 1 0 -1 0 0 0 0 0 1 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1
+extra 0
+init
+12 -5 7 -3 13 16 4 120 8 2 18 9 60 14 80 1

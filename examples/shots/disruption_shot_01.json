@@ -1,0 +1,22 @@
+{
+  "shot_id": "disruption_shot_01",
+  "format": "tokamak-shot-v1",
+  "device_profile": "MAST/JET-like divertor tokamak multi-channel telemetry",
+  "created_utc": "2026-12-18T00:00:00Z",
+  "sample_rate_hz": 10000,
+  "samples": 2048,
+  "duration_ms": 204.800,
+  "channels": [
+    {"id": 0, "name": "mirnov_db_dt", "unit": "normalized dB_theta/dt", "noise_lsb_sigma": 17.3, "baseline_drift": "linear + 3.1 Hz sinusoidal"},
+    {"id": 1, "name": "plasma_current_ip", "unit": "kA", "noise_lsb_sigma": 5.2},
+    {"id": 2, "name": "loop_voltage_vloop", "unit": "V", "noise_lsb_sigma": 3.5},
+    {"id": 3, "name": "poloidal_flux_loop", "unit": "V*s", "noise_lsb_sigma": 4.6, "baseline_drift": "linear + 1.7 Hz sinusoidal"}
+  ],
+  "mhd_mode": "m=2/n=1 tearing mode",
+  "thermal_quench_sample": 1536,
+  "thermal_quench_ms": 153.600,
+  "scale_q": 256,
+  "size_bytes": 32804,
+  "sha256": "e56acf59dddb94432b3aec85dcb7acb2ced7a749512c78a5660779dc370949e1",
+  "provenance": "synthetic realistic trace generated deterministically by tools/ingest_shot.rs"
+}
