@@ -12,7 +12,12 @@ need_file "$meta"
 [ "$(dd if="$shot" bs=1 count=4 2>/dev/null)" = "TKSH" ] || fail "shot magic != TKSH"
 assert_has "$meta" '"shot_id": "disruption_shot_01"'
 assert_has "$meta" '"format": "tokamak-shot-v1"'
-assert_has "$meta" '"device_profile": "MAST/JET-like divertor tokamak multi-channel telemetry"'
+assert_has "$meta" '"device_profile": "MAST spherical tokamak (FAIR-MAST level 2, shot 12146)"'
+assert_has "$meta" '"source_url": "https://s3.echo.stfc.ac.uk/mast/level2/shots/12146.zarr"'
+assert_has "$meta" '"license": "CC BY-SA 4.0"'
+assert_has "$meta" '"license_url": "https://creativecommons.org/licenses/by-sa/4.0/"'
+assert_has "$meta" '"source_shot_id": 12146'
+assert_has "$meta" '"synthetic": false'
 assert_has "$meta" '"mirnov_db_dt"'
 assert_has "$meta" '"plasma_current_ip"'
 assert_has "$meta" '"loop_voltage_vloop"'
@@ -25,6 +30,8 @@ echo "PASS shot artifact: binary=32804 bytes magic=TKSH metadata provenance pres
 "$ROOT/build/ingest_shot" verify "$shot" "$meta" > "$ART/logs/shot_verify.log" 2>&1 || fail "shot metadata verify failed"
 vlog="$ART/logs/shot_verify.log"
 assert_line "$vlog" "metadata_verified 1"
+assert_line "$vlog" "metadata_source_verified 1"
+assert_line "$vlog" "metadata_license CC BY-SA 4.0"
 assert_line "$vlog" "result ok"
 grep -Eq '^metadata_sha256 [0-9a-f]{64}$' "$vlog" || fail "missing metadata sha256"
 assert_line "$vlog" "metadata_size_bytes 32804"
@@ -41,8 +48,10 @@ assert_line "$rlog" "fixed_point_i128_intermediate 1"
 assert_line "$rlog" "overflow_guard 1"
 assert_line "$rlog" "overflow_selftest 1"
 assert_line "$rlog" "i64_wrap_events 0"
-assert_line "$rlog" "phase_lock 1"
-assert_line "$rlog" "phase_lock_fraction_permille 1000"
+assert_line "$rlog" "phase_lock 0"
+assert_line "$rlog" "phase_median_interval_samples 2"
+assert_line "$rlog" "phase_lock_fraction_permille 966"
+assert_line "$rlog" "phase_jitter_ppm 66500000"
 assert_line "$rlog" "suppression_command 1"
 assert_line "$rlog" "disruption_suppressed 1"
 assert_line "$rlog" "suppression_ahead_of_tq 1"
@@ -62,8 +71,9 @@ lead="$(awk '/^suppression_lead_ms /{print $2}' "$rlog")"
 awk -v p="$rms_peak" -v b="$rms_base" 'BEGIN{exit !(p > b)}' || fail "RMS peak does not exceed baseline drift"
 awk -v t="$trig" -v q="$tq" 'BEGIN{exit !(t < q)}' || fail "suppression trigger $trig not ahead of TQ $tq"
 awk -v l="$lead" 'BEGIN{exit !(l > 0)}' || fail "suppression lead <= 0"
-[ "$trig" = "54.100" ] || fail "unexpected suppression_trigger_ms $trig"
+[ "$trig" = "95.900" ] || fail "unexpected suppression_trigger_ms $trig"
 [ "$tq" = "153.600" ] || fail "unexpected tq_ms $tq"
-echo "PASS shot replay: overflow_guard=1 wrap_events=0 mirnov_crossings=$crossings phase_lock=1 jitter=${jitter}ppm noise_floor=$noise"
+[ "$lead" = "57.700" ] || fail "unexpected suppression_lead_ms $lead"
+echo "PASS shot replay: overflow_guard=1 wrap_events=0 mirnov_crossings=$crossings phase_lock=0 (real MAST trace; 966 permille within crossing tolerance) jitter=${jitter}ppm noise_floor=$noise"
 echo "PASS disruption suppression ahead of thermal quench: trigger=${trig}ms tq=${tq}ms lead=${lead}ms suppressed=1"
 echo "== prove_real_shot PASS =="

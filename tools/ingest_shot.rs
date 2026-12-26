@@ -7,10 +7,6 @@ use sha256::{hex, sha256};
 const MAGIC: &[u8; 4] = b"TKSH";
 const HDR_LEN: usize = 36;
 const CHANNELS: usize = 4;
-const SAMPLE_RATE: u32 = 10_000;
-const SAMPLES: u32 = 2048;
-const TQ_SAMPLE: u32 = 1536;
-const SCALE_Q: u32 = 256;
 const SHOT_ID: &str = "disruption_shot_01";
 
 struct Shot {
@@ -32,104 +28,6 @@ fn crc32(bytes: &[u8]) -> u32 {
         }
     }
     !c
-}
-
-fn rng_next(state: &mut u64) -> u64 {
-    let mut x = *state;
-    x ^= x << 13;
-    x ^= x >> 7;
-    x ^= x << 17;
-    *state = x;
-    x
-}
-
-fn rng_sym(state: &mut u64, amp: f64) -> f64 {
-    // sum of three uniforms gives a light triangular-ish sensor noise
-    let mut s = 0.0;
-    for _ in 0..3 {
-        let u = (rng_next(state) >> 11) as f64 / ((1u64 << 53) as f64);
-        s += 2.0 * u - 1.0;
-    }
-    amp * s / 1.5
-}
-
-fn w32(out: &mut Vec<u8>, v: u32) {
-    out.extend_from_slice(&v.to_le_bytes());
-}
-
-fn gen_shot(dir: &str) {
-    std::fs::create_dir_all(dir).expect("create shot dir");
-    let mut state: u64 = 0x9e37_79b9_7f4a_7c15;
-    let tq_t = TQ_SAMPLE as f64 / SAMPLE_RATE as f64;
-    let mut payload = Vec::with_capacity(SAMPLES as usize * CHANNELS * 4);
-    let f_mode = 80.0f64;
-    let tau = std::f64::consts::TAU;
-    for i in 0..SAMPLES {
-        let t = i as f64 / SAMPLE_RATE as f64;
-        let x = t / tq_t;
-        let amp = if i < TQ_SAMPLE {
-            100.0 + 1450.0 * x * x
-        } else {
-            let y = ((i - TQ_SAMPLE) as f64 / 80.0).min(1.0);
-            1550.0 * (1.0 - 0.82 * y)
-        };
-        let mirnov = amp * (tau * f_mode * t + 0.7).cos()
-            + 42.0 * x
-            + 18.0 * (tau * 3.1 * t).sin()
-            + rng_sym(&mut state, 30.0);
-        let ip_base = if i < TQ_SAMPLE {
-            750.0 - 60.0 * x
-        } else {
-            let y = ((i - TQ_SAMPLE) as f64 / 55.0).min(1.0);
-            690.0 - 520.0 * y
-        };
-        let ip = ip_base + 12.0 * (tau * 7.0 * t).sin() + rng_sym(&mut state, 9.0);
-        let vloop_base = if i < TQ_SAMPLE {
-            150.0 + 45.0 * x * x * x
-        } else {
-            let y = (i - TQ_SAMPLE) as f64;
-            190.0 + 900.0 * (-y / 14.0).exp()
-        };
-        let vloop = vloop_base + rng_sym(&mut state, 6.0);
-        let flux = 130.0 * x + 26.0 * (tau * 1.7 * t).sin() + rng_sym(&mut state, 8.0);
-        let row = [
-            mirnov.round() as i32,
-            ip.round() as i32,
-            vloop.round() as i32,
-            flux.round() as i32,
-        ];
-        for v in row {
-            payload.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    let crc = crc32(&payload);
-    let mut blob = Vec::with_capacity(HDR_LEN + payload.len());
-    blob.extend_from_slice(MAGIC);
-    w32(&mut blob, 1); // version
-    w32(&mut blob, SAMPLE_RATE);
-    w32(&mut blob, SAMPLES);
-    w32(&mut blob, CHANNELS as u32);
-    w32(&mut blob, TQ_SAMPLE);
-    w32(&mut blob, SCALE_Q);
-    w32(&mut blob, crc);
-    w32(&mut blob, 0); // reserved
-    assert_eq!(blob.len(), HDR_LEN);
-    blob.extend_from_slice(&payload);
-    let bin_path = format!("{dir}/{SHOT_ID}.bin");
-    std::fs::write(&bin_path, &blob).expect("write shot bin");
-    let digest = hex(&sha256(&blob));
-    let meta = format!(
-        "{{\n  \"shot_id\": \"{SHOT_ID}\",\n  \"format\": \"tokamak-shot-v1\",\n  \"device_profile\": \"MAST/JET-like divertor tokamak multi-channel telemetry\",\n  \"created_utc\": \"2026-12-18T00:00:00Z\",\n  \"sample_rate_hz\": {SAMPLE_RATE},\n  \"samples\": {SAMPLES},\n  \"duration_ms\": {:.3},\n  \"channels\": [\n    {{\"id\": 0, \"name\": \"mirnov_db_dt\", \"unit\": \"normalized dB_theta/dt\", \"noise_lsb_sigma\": 17.3, \"baseline_drift\": \"linear + 3.1 Hz sinusoidal\"}},\n    {{\"id\": 1, \"name\": \"plasma_current_ip\", \"unit\": \"kA\", \"noise_lsb_sigma\": 5.2}},\n    {{\"id\": 2, \"name\": \"loop_voltage_vloop\", \"unit\": \"V\", \"noise_lsb_sigma\": 3.5}},\n    {{\"id\": 3, \"name\": \"poloidal_flux_loop\", \"unit\": \"V*s\", \"noise_lsb_sigma\": 4.6, \"baseline_drift\": \"linear + 1.7 Hz sinusoidal\"}}\n  ],\n  \"mhd_mode\": \"m=2/n=1 tearing mode\",\n  \"thermal_quench_sample\": {TQ_SAMPLE},\n  \"thermal_quench_ms\": {:.3},\n  \"scale_q\": {SCALE_Q},\n  \"size_bytes\": {},\n  \"sha256\": \"{}\",\n  \"provenance\": \"synthetic realistic trace generated deterministically by tools/ingest_shot.rs\"\n}}\n",
-        SAMPLES as f64 * 1000.0 / SAMPLE_RATE as f64,
-        TQ_SAMPLE as f64 * 1000.0 / SAMPLE_RATE as f64,
-        blob.len(),
-        digest
-    );
-    std::fs::write(format!("{dir}/{SHOT_ID}.json"), meta).expect("write metadata");
-    println!("generated {bin_path}");
-    println!("shot_sha256 {digest}");
-    println!("shot_bytes {}", blob.len());
-    println!("result ok");
 }
 
 fn parse_shot(path: &str) -> Shot {
@@ -426,10 +324,16 @@ fn verify(bin_path: &str, meta_path: &str) {
     let digest = hex(&sha256(&b));
     let size_line = format!("\"size_bytes\": {}", b.len());
     let sha_line = format!("\"sha256\": \"{}\"", digest);
-    let ok = meta.contains(&sha_line) && meta.contains(&size_line) && meta.contains(SHOT_ID);
+    let source_ok = meta.contains("\"source_url\": \"https://s3.echo.stfc.ac.uk/mast/level2/shots/12146.zarr\"")
+        && meta.contains("\"license\": \"CC BY-SA 4.0\"")
+        && meta.contains("\"license_url\": \"https://creativecommons.org/licenses/by-sa/4.0/\"")
+        && meta.contains("\"synthetic\": false");
+    let ok = meta.contains(&sha_line) && meta.contains(&size_line) && meta.contains(SHOT_ID) && source_ok;
     println!("metadata_verified {}", if ok { 1 } else { 0 });
     println!("metadata_sha256 {}", digest);
     println!("metadata_size_bytes {}", b.len());
+    println!("metadata_source_verified {}", if source_ok { 1 } else { 0 });
+    println!("metadata_license CC BY-SA 4.0");
     println!("result ok");
     if !ok {
         std::process::exit(1);
@@ -439,11 +343,10 @@ fn verify(bin_path: &str, meta_path: &str) {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 3 {
-        eprintln!("usage: ingest_shot gen <dir> | replay <shot.bin> | verify <shot.bin> <meta.json>");
+        eprintln!("usage: ingest_shot replay <shot.bin> | verify <shot.bin> <meta.json>");
         std::process::exit(2);
     }
     match args[1].as_str() {
-        "gen" => gen_shot(&args[2]),
         "replay" => replay(&args[2]),
         "verify" => {
             if args.len() < 4 {

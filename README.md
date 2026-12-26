@@ -6,7 +6,7 @@ Deterministic, reversible tokamak disruption-control stack in pure `coyote-apple
 
 ```sh
 make build                      # build generator, tools, ANE runner, Verilog exporter
-make gen                        # regenerate all .cy modules, fixtures, and shot trace
+make gen                        # regenerate .cy modules, fixtures, and verify the real shot trace
 make prove                      # run every fail-closed proof harness
 ```
 
@@ -30,6 +30,12 @@ make prove_gyro                 # gyrofluid zonal-flow ITB suppression
 make prove_elm                  # peeling-ballooning ELM pellet pacer
 make prove_coil_revtrain        # wall-impedance adaptation + exact unlearning
 make prove_seu                  # dual-shard neutron SEU detection + self-healing
+make prove_divertor             # radiative detachment, strike-point sweep, impurity puff
+make prove_spi                  # shattered pellet injection thermal-quench mitigation
+make prove_burn                 # burning-plasma alpha heating and helium ash exhaust
+make prove_ecrh                 # ECRH NTM locking, launcher stops, blind enc_rev telemetry
+make prove_liquid_wall          # liquid-metal film MHD, eddy currents, three-plane parity
+make prove_interlock            # fail-closed sensor quorum, forensics, UDP transport hook
 make prove                      # all of the above
 ```
 
@@ -41,13 +47,21 @@ make prove                      # all of the above
 | --- | --- |
 | `src/gs_32x32.cy` | `32x32` (1,024-cell) fixed-point Grad-Shafranov solver with high-resolution X-point separatrix geometry and `q` profile. |
 | `src/mhd_mesh_4096.cy` | `8x16x32` (4,096-cell) 3D MHD split across two `meshnode` shards with a 512-cell seam plane, boundary flux continuity, SHA-256 mutual witnessing, and exact rewind. |
-| `tools/ingest_shot.rs` | Pure-Rust binary shot ingestor, deterministic trace generator, metadata verifier, and fixed-point replay with overflow guard, Mirnov phase lock, and pre-TQ suppression. |
-| `examples/shots/` | `disruption_shot_01.bin` (32,804 bytes) and provenance metadata JSON for a four-channel MAST/JET-like disruption trace (`dB_theta/dt`, `I_p`, `V_loop`, flux loop; 10 kHz, 2,048 samples). |
+| `tools/ingest_shot.rs` | Pure-Rust binary shot verifier and fixed-point replay with overflow guard, Mirnov crossing diagnostics, and pre-TQ suppression. No synthetic trace generator. |
+| `examples/shots/` | `disruption_shot_01.bin` (32,804 bytes) and provenance metadata JSON for a real four-channel MAST shot 12146 disruption trace from FAIR-MAST level 2 (`dB_theta/dt`, `I_p`, `V_loop`, flux loop; 10 kHz, 2,048 samples; CC BY-SA 4.0). |
 | `src/enc_reactor.cy` | Blind reactor: `m=2/n=1` tearing-mode phase detector and RMP coil feedback lowered through `enc_rev` Yao garbled circuits with DP budget annotations. |
 | `src/gyro_turbulence.cy` | Integer Hasegawa-Wakatani drift-wave turbulence vs. `E x B` zonal-flow shear; suppresses anomalous heat flux and triggers an Internal Transport Barrier. |
 | `src/elm_pacer.cy` | Peeling-ballooning edge pedestal limit and bootstrap-current check; fires deterministic micro-ELM pellet pulses before a giant ELM erupts. |
 | `src/coil_revtrain.cy` | Reversible RMP/VDE coil gain adaptation to vessel wall resistivity drift, with bit-exact `uncall` unlearning back to birth gains. |
 | `src/seu_selfheal.cy` | Dual mutually-witnessed reactor shards with SHA-256 witness checks, 14.1 MeV neutron bit-flip detection, rollback, and zero missed ticks. |
+| `src/detached_divertor.cy` | Radiative detachment, neon/nitrogen impurity puff, rotated strike-point tile sweep, exact power balance, and zero-checkpoint rewind. |
+| `src/spi_assimilation.cy` | Shattered pellet injection with four barrels, timed ablation/ionization pulses, wall-load asymmetry and isotropy bounds, and atom conservation. |
+| `src/helium_ash.cy` | Burning-plasma alpha heating, reversible burn-rate lookup, thermal excursion recovery, helium ash pumping, and exact nucleon conservation. |
+| `src/ecrh_ntm_lock.cy` | ECRH O-point/X-point NTM control, mechanical mirror-stop reflection, Gibbs launcher phase, and `enc_rev` blind-operator telemetry. |
+| `src/liquid_wall_mhd.cy` | Eight-sector liquid-metal film MHD with thickness/velocity/eddy-current lanes, exact volume conservation, coverage bounds, and three-plane parity. |
+| `src/interlock_quorum.cy` | Eight-lane fail-closed sensor quorum with stuck-at-zero, ramp-spoof and replay rejection, invertible syndrome forensics, and UDP transport hook. |
+
+Real-shot provenance: `examples/shots/disruption_shot_01.*` is derived from FAIR-MAST level 2 MAST shot `12146` (`https://s3.echo.stfc.ac.uk/mast/level2/shots/12146.zarr`) and is licensed CC BY-SA 4.0 (`https://creativecommons.org/licenses/by-sa/4.0/`). The metadata JSON records the source URL, license, attribution, citation, channel derivation, and SHA-256 hashes of the source chunks.
 
 ### Base modules and tools
 
@@ -104,6 +118,12 @@ Every new module passes:
 | `elm_pacer` `step` | 2 | 5,852 | 12 | 44.166 |
 | `coil_revtrain` `wall_adapt` | 1 | 38,302 | 20 | 40.667 |
 | `seu_selfheal` `shard_step` | 1 | 19,604 | 16 | 43.792 |
+| `detached_divertor` `step` | 4 | 9,939 | 16 | 45.042 |
+| `spi_assimilation` `step` | 5 | 7,772 | 16 | 45.542 |
+| `helium_ash` `step` | 6 | 21,963 | 20 | 44.958 |
+| `ecrh_ntm_lock` `step` | 5 | 9,482 | 16 | 43.333 |
+| `liquid_wall_mhd` `step` | 2 | 69,400 | 30 | 81.353 |
+| `interlock_quorum` `step` | 3 | 4,599 | 16 | 43.875 |
 
 ### 10,000-tick ANE benchmark
 
@@ -135,10 +155,10 @@ MHD 4096: cells 4096, lattice 8x16x32, shards 2 (2048 cells each),
           boundary plane 512, seam_flux_max_delta 0, boundary_flux_continuity true,
           div_b_max 0, witness_protocol mutual_sha256, mutual_witness_verified 1,
           single_bit_tamper_detected 1, rewind_max_delta 0, uncall_rewind 1
-Real shot: 4 channels, 2048 samples, 10 kHz, magic TKSH, 32804 bytes,
-          metadata_verified 1, overflow_selftest 1, i64_wrap_events 0,
-          mirnov_crossings 25, phase_lock 1 (1000 permille, jitter 95238 ppm),
-          noise floor 1822, trigger 54.100 ms, TQ 153.600 ms, lead 99.500 ms,
+Real shot: MAST shot 12146 (FAIR-MAST level 2, CC BY-SA 4.0), 4 channels, 2048 samples, 10 kHz,
+          magic TKSH, 32804 bytes, metadata_verified 1, overflow_selftest 1, i64_wrap_events 0,
+          mirnov_crossings 545, phase_lock 0 (966 permille within crossing tolerance, jitter 66500000 ppm),
+          noise floor 233, trigger 95.900 ms, TQ 153.600 ms (absolute 267.000 ms), lead 57.700 ms,
           suppression_ahead_of_tq 1, disruption_suppressed 1
 Enc reactor: 16 fields, 2 rev functions, blind_operator_stability 1,
           enc_rev faithful=true inverse_labels=true wrong-key collisions=0,
@@ -157,6 +177,29 @@ Coil:     20 fields, 4 MiB constant state (2,097,152 fp16 entries),
 SEU:      2 shards, 16 fields, SHA-256 witness, 14.1 MeV bitflips injected 3,
           detected 3, healed 3, first detected tick 7, missed ticks 0,
           stabilization ticks 32, final witness match 1, rewind_max_delta 0
+Divertor: 16 fields, 4 tile bins, exhaust power 500, melt threshold 1800,
+          unmitigated peak tile 5552 (melted), rotated sweep peak tile 1544 <= 1800,
+          core rad 814 permille <= 850, puff_trim_ticks 1, energy_conservation_exact 1,
+          tile_wrap_events 0, stored_checkpoints 0, rewind_max_delta 0
+SPI:      16 fields, 4 barrels, 4 timed pulses, wall asymmetry 100 -> 52 < 60,
+          radiated_isotropy 0 <= 10, atom conservation exact (atoms 400),
+          stored_checkpoints 0, rewind_max_delta 0, pellet_state_restored 1
+Helium:   20 fields, nucleon constant 1300 conserved, thermal excursion 140 -> safe,
+          recovered tick 10, ash peak He 90 -> safe, recovered tick 10, budget 32,
+          burn_lookup reversible, stored_checkpoints 0, rewind_max_delta 0
+ECRH:     16 fields, 64 ticks, 16 O-point pulses, 48 X-point blanks, island 130 -> 18 <= 20,
+          mirror |angle| max 5 <= stop limit 40, blind_operator_enc_rev_ready 1,
+          enc_rev 5 circuits faithful=true inverse_labels=true collisions=0,
+          stored_checkpoints 0, rewind_max_delta 0
+Liquid:   30 fields, 8 poloidal sectors x 3 lanes, coverage min 86 / max 114
+          inside [60, 140], film volume 800 exact, boundary flux divergence 0,
+          structural Verilog == Coyote VM == HWX/e5rt ANE (30 fields, 81.353 us),
+          stored_checkpoints 0, rewind_max_delta 0
+Interlock: 16 fields, 8 lanes, quorum 5, 3 minority faults rejected (mask 7),
+          witness 5, false_quench_ticks 0, quorum loss at tick 8 trips fail-closed,
+          syndrome 255, forensics_invertible 1, stored_checkpoints 0,
+          rewind_max_delta 0; UDP hook CRC/token/replay/short/bounds/header rejected,
+          rollback_bit_exact 1
 ```
 
 Base proofs also hold: MHD `div_b_max 0`, helicity preserved, wall breach

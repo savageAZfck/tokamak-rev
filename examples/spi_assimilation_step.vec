@@ -1,0 +1,17 @@
+vector 0
+st.shard0 100
+st.shard1 100
+st.shard2 100
+st.shard3 100
+st.neutral 0
+st.ion0 0
+st.ion1 0
+st.ion2 0
+st.ion3 0
+st.fire 4
+st.wall_asym 0
+st.iso 0
+st.halo_gain 10
+st.asym_limit 60
+st.iso_bound 10
+st.one 1

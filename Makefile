@@ -9,7 +9,8 @@ endif
 .PHONY: all build gen demo prove prove_tokamak prove_ane_latency prove_verilog \
         prove_vde prove_gs prove_re_mitigation prove_tokamap prove_reactor_core \
         prove_hi_res prove_real_shot prove_enc_reactor prove_gyro prove_elm \
-        prove_coil_revtrain prove_seu demo_hq clean
+        prove_coil_revtrain prove_seu prove_divertor prove_spi prove_burn \
+        prove_ecrh prove_liquid_wall prove_interlock demo_hq clean
 
 all: prove
 
@@ -27,7 +28,7 @@ build:
 
 gen: build
 	./build/gen_tokamak "$(ROOT)" > /dev/null
-	./build/ingest_shot gen examples/shots > /dev/null
+	./build/ingest_shot verify examples/shots/disruption_shot_01.bin examples/shots/disruption_shot_01.json > /dev/null
 
 demo: build
 	mkdir -p demo
@@ -84,8 +85,27 @@ prove_coil_revtrain: build
 prove_seu: build
 	COYOTE="$(COYOTE)" bash tests/prove_seu.sh
 
+prove_divertor: build
+	COYOTE="$(COYOTE)" bash tests/prove_divertor.sh
+
+prove_spi: build
+	COYOTE="$(COYOTE)" bash tests/prove_spi.sh
+
+prove_burn: build
+	COYOTE="$(COYOTE)" bash tests/prove_burn.sh
+
+prove_ecrh: build
+	COYOTE="$(COYOTE)" bash tests/prove_ecrh.sh
+
+prove_liquid_wall: build
+	COYOTE="$(COYOTE)" bash tests/prove_liquid_wall.sh
+
+prove_interlock: build
+	COYOTE="$(COYOTE)" bash tests/prove_interlock.sh
+
 prove: prove_tokamak prove_ane_latency prove_verilog prove_vde prove_gs prove_re_mitigation prove_tokamap prove_reactor_core \
-       prove_hi_res prove_real_shot prove_enc_reactor prove_gyro prove_elm prove_coil_revtrain prove_seu
+       prove_hi_res prove_real_shot prove_enc_reactor prove_gyro prove_elm prove_coil_revtrain prove_seu \
+       prove_divertor prove_spi prove_burn prove_ecrh prove_liquid_wall prove_interlock
 	@echo "ALL TOKAMAK-REV HARNESSES PASS"
 
 clean:

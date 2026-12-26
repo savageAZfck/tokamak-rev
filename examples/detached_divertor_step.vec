@@ -1,0 +1,17 @@
+vector 0
+st.p_in 500
+st.p_rad 0
+st.p_target 500
+st.gas 0
+st.puff 3
+st.tile0 0
+st.tile1 0
+st.tile2 0
+st.tile3 0
+st.sweep 0
+st.sweep_step 1
+st.kind 1
+st.melt_limit 1800
+st.collapse_limit 850
+st.one 1
+st.bias 0

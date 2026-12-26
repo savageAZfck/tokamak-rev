@@ -1,0 +1,39 @@
+name spi_assimilation
+lanes 16
+ticks 10
+field 0 shard0
+field 1 shard1
+field 2 shard2
+field 3 shard3
+field 4 neutral
+field 5 ion0
+field 6 ion1
+field 7 ion2
+field 8 ion3
+field 9 fire
+field 10 wall_asym
+field 11 iso
+field 12 halo_gain
+field 13 asym_limit
+field 14 iso_bound
+field 15 one
+matrix
+1 0 0 0 0 0 0 0 0 -1 0 0 0 0 0 0
+0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1
+extra 0
+init
+100 100 100 100 0 0 0 0 0 4 0 0 10 60 10 1
