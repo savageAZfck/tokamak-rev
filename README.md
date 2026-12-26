@@ -114,6 +114,17 @@ Cold `.hwx` load, wired IOSurface buffers, direct precompiled e5rt path, 10,000 
 | Base stabilization | 6,820.750 | 68.333 | 85.917 | 121.875 | 131.292 | 161.875 | p99 < 150, max < 500 |
 | `32x32` Grad-Shafranov | 7,061.250 | 69.917 | 85.250 | 104.708 | 121.875 | 145.875 | p99 < 250, max < 250 |
 
+### Supercomputer comparison
+
+This compares the `tokamak-rev` nuclear fusion control loop with a full-physics tokamak simulation on a leadership-class supercomputer. It is a class comparison, not a like-for-like solver benchmark: `tokamak-rev` runs reduced-order exact-integer fusion control kernels, while XGC simulates trillions of gyrokinetic particles.
+
+| Platform | Fusion tokamak workload | Latency per step | Power draw | Source |
+| --- | --- | ---: | ---: | --- |
+| Apple M4 ANE (this 13-inch MacBook Air, Mac16,12, 16 GB) | `tokamak-rev` fusion control kernels: 235-lane reactor core, MHD, Grad-Shafranov, VDE and runaway-electron ticks | ~42 µs per tick (single-tick ANE gates 40.7–44.5 µs) | 0.50 W average, 0.77 W peak on the ANE rail during repeated 10,000-tick runs; 0.03 W idle. Whole-system power excluded. | [ANE single-tick table](#reversible-kernels-and-parity); power measured 2026-12-26 on this machine with `powermetrics --samplers ane_power` while running 8 repeated `tokamak-ane bench` runs (`32x32` Grad-Shafranov, 10,000 ticks each) |
+| Summit, Oak Ridge National Laboratory (200 PF, 27,648 NVIDIA V100 GPUs) | XGC ITER fusion edge-plasma simulation: 2 trillion particles, more than 1,000 time steps, using most of Summit | one full day or longer per simulation (about 86 s per step at one day / 1,000 steps) | 13 MW peak | [OLCF news, 2021-02-18](https://www.olcf.ornl.gov/2021/02/18/scientists-use-supercomputers-to-study-reliable-fusion-reactor-design-operation); [OLCF Summit system specifications](https://www.olcf.ornl.gov/olcf-resources/compute-systems/summit) |
+
+One full day per 1,000 steps is about 86 s per step. Against the ~42 µs ANE tick, that is about **2.1×10^6 times longer per step**. Summit's 13 MW peak is about **1.7×10^7 times** the measured 0.77 W ANE peak (about **2.6×10^7 times** the 0.50 W average). `powermetrics` reports estimated rail power, and the supercomputer number is for a much higher-fidelity simulation, so the claim is fusion control-class latency at sub-watt ANE power, not that a laptop replaces a supercomputer solver.
+
 ### Capability receipts
 
 ```text
