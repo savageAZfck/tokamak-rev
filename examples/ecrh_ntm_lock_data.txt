@@ -1,0 +1,39 @@
+name ecrh_ntm_lock
+lanes 16
+ticks 64
+field 0 phase
+field 1 freq
+field 2 chirp
+field 3 island_w
+field 4 lock_threshold
+field 5 mirror_angle
+field 6 omega
+field 7 stop_limit
+field 8 gate
+field 9 island_deposit
+field 10 deposit_rate
+field 11 ecrh_pulses
+field 12 phase_error
+field 13 one
+field 14 bias
+field 15 telemetry
+matrix
+1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 1 1 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 -1 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 1 0 0 0 0 1 0 0
+0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0
+0 0 0 0 0 1 1 0 0 0 0 0 0 0 0 1
+extra 0
+init
+0 12 1 130 20 0 5 40 0 0 7 0 0 1 0 0

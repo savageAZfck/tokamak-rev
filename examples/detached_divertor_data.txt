@@ -1,0 +1,39 @@
+name detached_divertor
+lanes 16
+ticks 16
+field 0 p_in
+field 1 p_rad
+field 2 p_target
+field 3 gas
+field 4 puff
+field 5 tile0
+field 6 tile1
+field 7 tile2
+field 8 tile3
+field 9 sweep
+field 10 sweep_step
+field 11 kind
+field 12 melt_limit
+field 13 collapse_limit
+field 14 one
+field 15 bias
+matrix
+1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+0 1 0 1 1 0 0 0 0 0 0 0 0 0 0 0
+0 0 1 -1 -1 0 0 0 0 0 0 0 0 0 0 0
+0 0 0 1 1 0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0
+0 0 1 -1 -1 0 1 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0
+0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 1 1 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1
+extra 0
+init
+500 0 500 0 3 0 0 0 0 0 1 1 1800 850 1 0

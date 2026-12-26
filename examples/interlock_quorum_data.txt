@@ -1,0 +1,39 @@
+name interlock_quorum
+lanes 16
+ticks 10
+field 0 ch0
+field 1 ch1
+field 2 ch2
+field 3 ch3
+field 4 ch4
+field 5 ch5
+field 6 ch6
+field 7 ch7
+field 8 syndrome
+field 9 trip_word
+field 10 fail_closed
+field 11 quorum_min
+field 12 active_count
+field 13 tick
+field 14 one
+field 15 bias
+matrix
+0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0
+0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0
+0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 0
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1
+extra 0
+init
+100 100 100 100 100 100 100 100 0 0 0 5 8 0 1 0

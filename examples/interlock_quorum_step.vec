@@ -1,0 +1,17 @@
+vector 0
+st.ch0 100
+st.ch1 100
+st.ch2 100
+st.ch3 100
+st.ch4 100
+st.ch5 100
+st.ch6 100
+st.ch7 100
+st.syndrome 0
+st.trip_word 0
+st.fail_closed 0
+st.quorum_min 5
+st.active_count 8
+st.tick 0
+st.one 1
+st.bias 0

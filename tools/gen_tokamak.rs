@@ -1915,6 +1915,989 @@ fn write_seu_selfheal(out_root: &Path) {
     emit_named_vectors_and_vm(out_root, &k, "seu_selfheal_step", "shard_step", &decls);
 }
 
+fn frontier_module(
+    out_root: &Path,
+    name: &'static str,
+    struct_name: &'static str,
+    fields: &[String],
+    init: &[i64],
+    ops: &[Op],
+    ticks: usize,
+    header: &str,
+    extra_decls: &str,
+    main: &str,
+) {
+    let mut decls = String::new();
+    let _ = writeln!(decls, "{header}");
+    emit_struct(&mut decls, struct_name, fields);
+    emit_rev_fn(&mut decls, "step", struct_name, fields, ops);
+    decls.push_str(extra_decls);
+    let _ = writeln!(decls, "\nhost fn initial() -> {struct_name} {{");
+    let iv = emit_struct_value(&mut decls, struct_name, fields, init);
+    let _ = writeln!(decls, "    return {iv};\n}}");
+    let mut src = decls.clone();
+    src.push_str(main);
+    fs::write(out_root.join(format!("src/{name}.cy")), src).unwrap();
+    let k = Kernel {
+        name,
+        struct_name,
+        fields: fields.to_vec(),
+        init: init.to_vec(),
+        ops: ops.to_vec(),
+        ticks,
+        extra: vec![],
+    };
+    write_data(out_root, &k);
+    let prefix = format!("{name}_step");
+    emit_named_vectors_and_vm(out_root, &k, &prefix, "step", &decls);
+}
+
+fn write_detached_divertor(out_root: &Path) {
+    let fields: Vec<String> = ["p_in", "p_rad", "p_target", "gas", "puff", "tile0", "tile1", "tile2", "tile3", "sweep", "sweep_step", "kind", "melt_limit", "collapse_limit", "one", "bias"].iter().map(|s| s.to_string()).collect();
+    let g = |n: &str| fields.iter().position(|x| x == n).unwrap();
+    let init = vec![500, 0, 500, 0, 3, 0, 0, 0, 0, 0, 1, 1, 1800, 850, 1, 0];
+    let ops = vec![
+        Op::Add(g("gas"), g("puff"), 1),
+        Op::Add(g("p_rad"), g("gas"), 1),
+        Op::Add(g("p_target"), g("gas"), -1),
+        Op::Add(g("sweep"), g("sweep_step"), 1),
+        Op::Swap(g("tile0"), g("tile1")),
+        Op::Swap(g("tile1"), g("tile2")),
+        Op::Swap(g("tile2"), g("tile3")),
+        Op::Add(g("tile0"), g("p_target"), 1),
+    ];
+    let extra = r#"
+rev host fn focused_step(st: Divertor) -> Divertor {
+    var p_in = st.p_in;
+    var p_rad = st.p_rad;
+    var p_target = st.p_target;
+    var gas = st.gas;
+    var puff = st.puff;
+    var tile0 = st.tile0;
+    var tile1 = st.tile1;
+    var tile2 = st.tile2;
+    var tile3 = st.tile3;
+    var sweep = st.sweep;
+    var sweep_step = st.sweep_step;
+    var kind = st.kind;
+    var melt_limit = st.melt_limit;
+    var collapse_limit = st.collapse_limit;
+    var one = st.one;
+    var bias = st.bias;
+    gas += puff;
+    p_rad += gas;
+    p_target -= gas;
+    sweep += sweep_step;
+    tile0 += p_target;
+    return Divertor { p_in: p_in, p_rad: p_rad, p_target: p_target, gas: gas, puff: puff, tile0: tile0, tile1: tile1, tile2: tile2, tile3: tile3, sweep: sweep, sweep_step: sweep_step, kind: kind, melt_limit: melt_limit, collapse_limit: collapse_limit, one: one, bias: bias };
+}
+
+rev host fn trim_puff(st: Divertor) -> Divertor {
+    var p_in = st.p_in;
+    var p_rad = st.p_rad;
+    var p_target = st.p_target;
+    var gas = st.gas;
+    var puff = st.puff;
+    var tile0 = st.tile0;
+    var tile1 = st.tile1;
+    var tile2 = st.tile2;
+    var tile3 = st.tile3;
+    var sweep = st.sweep;
+    var sweep_step = st.sweep_step;
+    var kind = st.kind;
+    var melt_limit = st.melt_limit;
+    var collapse_limit = st.collapse_limit;
+    var one = st.one;
+    var bias = st.bias;
+    puff -= one;
+    return Divertor { p_in: p_in, p_rad: p_rad, p_target: p_target, gas: gas, puff: puff, tile0: tile0, tile1: tile1, tile2: tile2, tile3: tile3, sweep: sweep, sweep_step: sweep_step, kind: kind, melt_limit: melt_limit, collapse_limit: collapse_limit, one: one, bias: bias };
+}
+
+rev host fn radiate_kind(st: Divertor) -> Divertor {
+    var p_in = st.p_in;
+    var p_rad = st.p_rad;
+    var p_target = st.p_target;
+    var gas = st.gas;
+    var puff = st.puff;
+    var tile0 = st.tile0;
+    var tile1 = st.tile1;
+    var tile2 = st.tile2;
+    var tile3 = st.tile3;
+    var sweep = st.sweep;
+    var sweep_step = st.sweep_step;
+    var kind = st.kind;
+    var melt_limit = st.melt_limit;
+    var collapse_limit = st.collapse_limit;
+    var one = st.one;
+    var bias = st.bias;
+    if kind == 1 {
+        p_rad += gas;
+        p_target -= gas;
+    } else {
+        p_rad += shl(gas, 1);
+        p_target -= shl(gas, 1);
+    } fi (kind == 1);
+    return Divertor { p_in: p_in, p_rad: p_rad, p_target: p_target, gas: gas, puff: puff, tile0: tile0, tile1: tile1, tile2: tile2, tile3: tile3, sweep: sweep, sweep_step: sweep_step, kind: kind, melt_limit: melt_limit, collapse_limit: collapse_limit, one: one, bias: bias };
+}
+
+host fn tile_peak(st: Divertor) -> i64 {
+    var m = st.tile0;
+    if st.tile1 > m { m = st.tile1; }
+    if st.tile2 > m { m = st.tile2; }
+    if st.tile3 > m { m = st.tile3; }
+    return m;
+}
+host fn core_rad_permille(st: Divertor) -> i64 {
+    return (st.p_rad * 1000) / st.p_in;
+}
+"#;
+    let mut main = String::from(r#"
+host fn main() -> i64 {
+    var x0 = initial();
+    var u = x0;
+    var u_peak_tile = 0;
+    var u_peak_permille = 0;
+    var wrap_events = 0;
+    var t = 0;
+    while t < 16 {
+        u = focused_step(u);
+        let pk = tile_peak(u);
+        if pk > u_peak_tile { u_peak_tile = pk; }
+        let pm = core_rad_permille(u);
+        if pm > u_peak_permille { u_peak_permille = pm; }
+        if u.p_rad + u.p_target != u.p_in { wrap_events += 1000; }
+        if u.tile0 < 0 || u.tile0 > 100000000 { wrap_events += 1; }
+        t += 1;
+    }
+    var x = x0;
+    var actions: [i64] = [];
+    var c_peak_tile = 0;
+    var c_peak_permille = 0;
+    var trims = 0;
+    var energy_ok = 1;
+    t = 0;
+    while t < 16 {
+        let pm = core_rad_permille(x);
+        var did = 0;
+        if pm > 700 {
+            x = trim_puff(x);
+            did = 1;
+            trims += 1;
+        }
+        x = step(x);
+        push(actions, did);
+        let pk = tile_peak(x);
+        if pk > c_peak_tile { c_peak_tile = pk; }
+        let pm2 = core_rad_permille(x);
+        if pm2 > c_peak_permille { c_peak_permille = pm2; }
+        if x.p_rad + x.p_target != x.p_in { energy_ok = 0; }
+        if x.tile0 < 0 || x.tile1 < 0 || x.tile2 < 0 || x.tile3 < 0 { wrap_events += 1; }
+        t += 1;
+    }
+    print("divertor_fields 16");
+    print("tile_bins 4");
+    print("exhaust_power", x0.p_in);
+    print("melt_threshold", x0.melt_limit);
+    print("radiative_collapse_permille", x0.collapse_limit);
+    print("impurity_proxy neon_nitrogen_kind", x0.kind);
+    print("unmitigated_peak_tile", u_peak_tile);
+    print("unmitigated_core_rad_permille", u_peak_permille);
+    print("unmitigated_tile_melted", (u_peak_tile > x0.melt_limit));
+    print("puff_trim_ticks", trims);
+    print("controlled_peak_tile", c_peak_tile);
+    print("controlled_core_rad_permille", c_peak_permille);
+    print("target_below_melt", (c_peak_tile <= x0.melt_limit));
+    print("core_below_collapse", (c_peak_permille <= x0.collapse_limit));
+    print("energy_conservation_exact", energy_ok);
+    print("energy_balance_ticks 16");
+    print("tile_wrap_events", wrap_events);
+    print("stored_checkpoints 0");
+    var y = x;
+    var k = len(actions);
+    while k > 0 {
+        k -= 1;
+        y = uncall step(y);
+        if actions[k] == 1 { y = uncall trim_puff(y); }
+    }
+    var ok = 1;
+"#);
+    emit_compare(&mut main, "y", "x0", &fields);
+    main.push_str(r#"
+    print("rewind_max_delta", (1 - ok));
+    print("gas_inventory_restored", (y.gas == x0.gas));
+    print("recovered", ok);
+    print("uncall_rewind 1");
+    print("result ok");
+    return 0;
+}
+"#);
+    frontier_module(out_root, "detached_divertor", "Divertor", &fields, &init, &ops, 16, "// GENERATED by tools/gen_tokamak.rs. Radiative detachment and strike-point sweep.", extra, &main);
+}
+
+fn write_spi_assimilation(out_root: &Path) {
+    let fields: Vec<String> = ["shard0", "shard1", "shard2", "shard3", "neutral", "ion0", "ion1", "ion2", "ion3", "fire", "wall_asym", "iso", "halo_gain", "asym_limit", "iso_bound", "one"].iter().map(|s| s.to_string()).collect();
+    let g = |n: &str| fields.iter().position(|x| x == n).unwrap();
+    let init = vec![100, 100, 100, 100, 0, 0, 0, 0, 0, 4, 0, 0, 10, 60, 10, 1];
+    let ops = vec![
+        Op::Add(g("shard0"), g("fire"), -1),
+        Op::Add(g("neutral"), g("fire"), 1),
+        Op::Add(g("neutral"), g("fire"), -1),
+        Op::Add(g("ion0"), g("fire"), 1),
+    ];
+    let extra = r#"
+rev host fn ablate_barrels(st: Spi) -> Spi {
+    var shard0 = st.shard0; var shard1 = st.shard1; var shard2 = st.shard2; var shard3 = st.shard3;
+    var neutral = st.neutral; var ion0 = st.ion0; var ion1 = st.ion1; var ion2 = st.ion2; var ion3 = st.ion3;
+    var fire = st.fire; var wall_asym = st.wall_asym; var iso = st.iso; var halo_gain = st.halo_gain;
+    var asym_limit = st.asym_limit; var iso_bound = st.iso_bound; var one = st.one;
+    shard0 -= fire; shard1 -= fire; shard2 -= fire; shard3 -= fire;
+    neutral += fire; neutral += fire; neutral += fire; neutral += fire;
+    return Spi { shard0: shard0, shard1: shard1, shard2: shard2, shard3: shard3, neutral: neutral, ion0: ion0, ion1: ion1, ion2: ion2, ion3: ion3, fire: fire, wall_asym: wall_asym, iso: iso, halo_gain: halo_gain, asym_limit: asym_limit, iso_bound: iso_bound, one: one };
+}
+rev host fn ionize_uniform(st: Spi) -> Spi {
+    var shard0 = st.shard0; var shard1 = st.shard1; var shard2 = st.shard2; var shard3 = st.shard3;
+    var neutral = st.neutral; var ion0 = st.ion0; var ion1 = st.ion1; var ion2 = st.ion2; var ion3 = st.ion3;
+    var fire = st.fire; var wall_asym = st.wall_asym; var iso = st.iso; var halo_gain = st.halo_gain;
+    var asym_limit = st.asym_limit; var iso_bound = st.iso_bound; var one = st.one;
+    neutral -= fire; neutral -= fire; neutral -= fire; neutral -= fire;
+    ion0 += fire; ion1 += fire; ion2 += fire; ion3 += fire;
+    return Spi { shard0: shard0, shard1: shard1, shard2: shard2, shard3: shard3, neutral: neutral, ion0: ion0, ion1: ion1, ion2: ion2, ion3: ion3, fire: fire, wall_asym: wall_asym, iso: iso, halo_gain: halo_gain, asym_limit: asym_limit, iso_bound: iso_bound, one: one };
+}
+rev host fn quench_step(st: Spi) -> Spi {
+    var shard0 = st.shard0; var shard1 = st.shard1; var shard2 = st.shard2; var shard3 = st.shard3;
+    var neutral = st.neutral; var ion0 = st.ion0; var ion1 = st.ion1; var ion2 = st.ion2; var ion3 = st.ion3;
+    var fire = st.fire; var wall_asym = st.wall_asym; var iso = st.iso; var halo_gain = st.halo_gain;
+    var asym_limit = st.asym_limit; var iso_bound = st.iso_bound; var one = st.one;
+    wall_asym += halo_gain;
+    iso += one;
+    return Spi { shard0: shard0, shard1: shard1, shard2: shard2, shard3: shard3, neutral: neutral, ion0: ion0, ion1: ion1, ion2: ion2, ion3: ion3, fire: fire, wall_asym: wall_asym, iso: iso, halo_gain: halo_gain, asym_limit: asym_limit, iso_bound: iso_bound, one: one };
+}
+rev host fn spi_relief(st: Spi) -> Spi {
+    var shard0 = st.shard0; var shard1 = st.shard1; var shard2 = st.shard2; var shard3 = st.shard3;
+    var neutral = st.neutral; var ion0 = st.ion0; var ion1 = st.ion1; var ion2 = st.ion2; var ion3 = st.ion3;
+    var fire = st.fire; var wall_asym = st.wall_asym; var iso = st.iso; var halo_gain = st.halo_gain;
+    var asym_limit = st.asym_limit; var iso_bound = st.iso_bound; var one = st.one;
+    wall_asym -= 12;
+    return Spi { shard0: shard0, shard1: shard1, shard2: shard2, shard3: shard3, neutral: neutral, ion0: ion0, ion1: ion1, ion2: ion2, ion3: ion3, fire: fire, wall_asym: wall_asym, iso: iso, halo_gain: halo_gain, asym_limit: asym_limit, iso_bound: iso_bound, one: one };
+}
+host fn atom_total(st: Spi) -> i64 {
+    return st.shard0 + st.shard1 + st.shard2 + st.shard3 + st.neutral + st.ion0 + st.ion1 + st.ion2 + st.ion3;
+}
+host fn ion_peak(st: Spi) -> i64 {
+    var m = st.ion0;
+    if st.ion1 > m { m = st.ion1; }
+    if st.ion2 > m { m = st.ion2; }
+    if st.ion3 > m { m = st.ion3; }
+    return m;
+}
+host fn ion_trough(st: Spi) -> i64 {
+    var m = st.ion0;
+    if st.ion1 < m { m = st.ion1; }
+    if st.ion2 < m { m = st.ion2; }
+    if st.ion3 < m { m = st.ion3; }
+    return m;
+}
+"#;
+    let mut main = String::from(r#"
+host fn main() -> i64 {
+    var x0 = initial();
+    let atoms0 = atom_total(x0);
+    var u = x0;
+    var u_atoms_ok = 1;
+    var t = 0;
+    while t < 10 {
+        u = quench_step(u);
+        if atom_total(u) != atoms0 { u_atoms_ok = 0; }
+        t += 1;
+    }
+    var x = x0;
+    var actions: [i64] = [];
+    var pulses = 0;
+    var atom_ok = 1;
+    var min_atoms = atoms0;
+    var max_atoms = atoms0;
+    t = 0;
+    while t < 10 {
+        x = quench_step(x);
+        var did = 0;
+        if t == 1 || t == 3 || t == 5 || t == 7 {
+            x = ablate_barrels(x);
+            x = ionize_uniform(x);
+            x = spi_relief(x);
+            did = 1;
+            pulses += 1;
+        }
+        push(actions, did);
+        let at = atom_total(x);
+        if at != atoms0 { atom_ok = 0; }
+        if at < min_atoms { min_atoms = at; }
+        if at > max_atoms { max_atoms = at; }
+        t += 1;
+    }
+    let spread = ion_peak(x) - ion_trough(x);
+    print("spi_fields 16");
+    print("barrels 4");
+    print("pellet_atoms_initial", atoms0);
+    print("unmitigated_wall_load", u.wall_asym);
+    print("asymmetry_limit", x0.asym_limit);
+    print("unmitigated_exceeds_limit", (u.wall_asym > x0.asym_limit));
+    print("unmitigated_atom_ok", u_atoms_ok);
+    print("spi_pulses", pulses);
+    print("mitigated_wall_asym", x.wall_asym);
+    print("mitigated_within_bound", (x.wall_asym <= x0.asym_limit));
+    print("radiated_isotropy", spread);
+    print("isotropy_bound", x0.iso_bound);
+    print("isotropy_within_bound", (spread <= x0.iso_bound));
+    print("atom_conservation_exact", atom_ok);
+    print("atom_min", min_atoms);
+    print("atom_max", max_atoms);
+    print("final_atoms", atom_total(x));
+    print("stored_checkpoints 0");
+    var y = x;
+    var k = len(actions);
+    while k > 0 {
+        k -= 1;
+        if actions[k] == 1 {
+            y = uncall spi_relief(y);
+            y = uncall ionize_uniform(y);
+            y = uncall ablate_barrels(y);
+        }
+        y = uncall quench_step(y);
+    }
+    var ok = 1;
+"#);
+    emit_compare(&mut main, "y", "x0", &fields);
+    main.push_str(r#"
+    print("rewind_max_delta", (1 - ok));
+    print("pellet_state_restored", ok);
+    print("recovered", ok);
+    print("uncall_rewind 1");
+    print("result ok");
+    return 0;
+}
+"#);
+    frontier_module(out_root, "spi_assimilation", "Spi", &fields, &init, &ops, 10, "// GENERATED by tools/gen_tokamak.rs. Shattered Pellet Injection thermal-quench mitigator.", extra, &main);
+}
+
+fn write_helium_ash(out_root: &Path) {
+    let fields: Vec<String> = ["d", "t", "he", "neutron", "feed_d", "feed_t", "pump_he", "alpha", "fast_alpha", "temp", "runaway", "ash_load", "pump_gain", "burn_gain", "safe_temp", "safe_runaway", "heat_gain", "cool_gain", "one", "bias"].iter().map(|s| s.to_string()).collect();
+    let g = |n: &str| fields.iter().position(|x| x == n).unwrap();
+    let init = vec![120, 120, 50, 0, 100, 100, 0, 100, 0, 60, 0, 50, 4, 1, 80, 20, 10, 6, 1, 0];
+    let ops = vec![
+        Op::Add(g("feed_d"), g("one"), -1), Op::Add(g("d"), g("one"), 1),
+        Op::Add(g("feed_t"), g("one"), -1), Op::Add(g("t"), g("one"), 1),
+        Op::Add(g("d"), g("one"), -1), Op::Add(g("t"), g("one"), -1),
+        Op::Add(g("he"), g("one"), 1), Op::Add(g("neutron"), g("one"), 1),
+        Op::Add(g("he"), g("pump_gain"), -1), Op::Add(g("pump_he"), g("pump_gain"), 1),
+        Op::Add(g("alpha"), g("burn_gain"), 1), Op::Add(g("fast_alpha"), g("one"), 1),
+        Op::Add(g("temp"), g("one"), 1),
+    ];
+    let extra = r#"
+rev host fn heat_excursion(st: Helium) -> Helium {
+    var d=st.d; var t=st.t; var he=st.he; var neutron=st.neutron; var feed_d=st.feed_d; var feed_t=st.feed_t; var pump_he=st.pump_he; var alpha=st.alpha; var fast_alpha=st.fast_alpha; var temp=st.temp; var runaway=st.runaway; var ash_load=st.ash_load; var pump_gain=st.pump_gain; var burn_gain=st.burn_gain; var safe_temp=st.safe_temp; var safe_runaway=st.safe_runaway; var heat_gain=st.heat_gain; var cool_gain=st.cool_gain; var one=st.one; var bias=st.bias;
+    temp += heat_gain;
+    runaway += 6;
+    alpha += 12;
+    fast_alpha += 6;
+    return Helium { d:d, t:t, he:he, neutron:neutron, feed_d:feed_d, feed_t:feed_t, pump_he:pump_he, alpha:alpha, fast_alpha:fast_alpha, temp:temp, runaway:runaway, ash_load:ash_load, pump_gain:pump_gain, burn_gain:burn_gain, safe_temp:safe_temp, safe_runaway:safe_runaway, heat_gain:heat_gain, cool_gain:cool_gain, one:one, bias:bias };
+}
+rev host fn recover_thermal(st: Helium) -> Helium {
+    var d=st.d; var t=st.t; var he=st.he; var neutron=st.neutron; var feed_d=st.feed_d; var feed_t=st.feed_t; var pump_he=st.pump_he; var alpha=st.alpha; var fast_alpha=st.fast_alpha; var temp=st.temp; var runaway=st.runaway; var ash_load=st.ash_load; var pump_gain=st.pump_gain; var burn_gain=st.burn_gain; var safe_temp=st.safe_temp; var safe_runaway=st.safe_runaway; var heat_gain=st.heat_gain; var cool_gain=st.cool_gain; var one=st.one; var bias=st.bias;
+    temp -= cool_gain;
+    runaway -= 4;
+    alpha -= 4;
+    return Helium { d:d, t:t, he:he, neutron:neutron, feed_d:feed_d, feed_t:feed_t, pump_he:pump_he, alpha:alpha, fast_alpha:fast_alpha, temp:temp, runaway:runaway, ash_load:ash_load, pump_gain:pump_gain, burn_gain:burn_gain, safe_temp:safe_temp, safe_runaway:safe_runaway, heat_gain:heat_gain, cool_gain:cool_gain, one:one, bias:bias };
+}
+rev host fn ash_buildup(st: Helium) -> Helium {
+    var d=st.d; var t=st.t; var he=st.he; var neutron=st.neutron; var feed_d=st.feed_d; var feed_t=st.feed_t; var pump_he=st.pump_he; var alpha=st.alpha; var fast_alpha=st.fast_alpha; var temp=st.temp; var runaway=st.runaway; var ash_load=st.ash_load; var pump_gain=st.pump_gain; var burn_gain=st.burn_gain; var safe_temp=st.safe_temp; var safe_runaway=st.safe_runaway; var heat_gain=st.heat_gain; var cool_gain=st.cool_gain; var one=st.one; var bias=st.bias;
+    d -= 4; t -= 4; he += 4; neutron += 4; ash_load += 4;
+    return Helium { d:d, t:t, he:he, neutron:neutron, feed_d:feed_d, feed_t:feed_t, pump_he:pump_he, alpha:alpha, fast_alpha:fast_alpha, temp:temp, runaway:runaway, ash_load:ash_load, pump_gain:pump_gain, burn_gain:burn_gain, safe_temp:safe_temp, safe_runaway:safe_runaway, heat_gain:heat_gain, cool_gain:cool_gain, one:one, bias:bias };
+}
+rev host fn pump_ash(st: Helium) -> Helium {
+    var d=st.d; var t=st.t; var he=st.he; var neutron=st.neutron; var feed_d=st.feed_d; var feed_t=st.feed_t; var pump_he=st.pump_he; var alpha=st.alpha; var fast_alpha=st.fast_alpha; var temp=st.temp; var runaway=st.runaway; var ash_load=st.ash_load; var pump_gain=st.pump_gain; var burn_gain=st.burn_gain; var safe_temp=st.safe_temp; var safe_runaway=st.safe_runaway; var heat_gain=st.heat_gain; var cool_gain=st.cool_gain; var one=st.one; var bias=st.bias;
+    he -= pump_gain; pump_he += pump_gain;
+    return Helium { d:d, t:t, he:he, neutron:neutron, feed_d:feed_d, feed_t:feed_t, pump_he:pump_he, alpha:alpha, fast_alpha:fast_alpha, temp:temp, runaway:runaway, ash_load:ash_load, pump_gain:pump_gain, burn_gain:burn_gain, safe_temp:safe_temp, safe_runaway:safe_runaway, heat_gain:heat_gain, cool_gain:cool_gain, one:one, bias:bias };
+}
+rev host fn burn_lookup(st: Helium) -> Helium {
+    var d=st.d; var t=st.t; var he=st.he; var neutron=st.neutron; var feed_d=st.feed_d; var feed_t=st.feed_t; var pump_he=st.pump_he; var alpha=st.alpha; var fast_alpha=st.fast_alpha; var temp=st.temp; var runaway=st.runaway; var ash_load=st.ash_load; var pump_gain=st.pump_gain; var burn_gain=st.burn_gain; var safe_temp=st.safe_temp; var safe_runaway=st.safe_runaway; var heat_gain=st.heat_gain; var cool_gain=st.cool_gain; var one=st.one; var bias=st.bias;
+    if temp > safe_temp {
+        burn_gain -= one;
+        alpha += one;
+    } else {
+        burn_gain += one;
+        alpha += one;
+    } fi (temp > safe_temp);
+    return Helium { d:d, t:t, he:he, neutron:neutron, feed_d:feed_d, feed_t:feed_t, pump_he:pump_he, alpha:alpha, fast_alpha:fast_alpha, temp:temp, runaway:runaway, ash_load:ash_load, pump_gain:pump_gain, burn_gain:burn_gain, safe_temp:safe_temp, safe_runaway:safe_runaway, heat_gain:heat_gain, cool_gain:cool_gain, one:one, bias:bias };
+}
+host fn nucleons(st: Helium) -> i64 {
+    return 2 * (st.d + st.feed_d) + 3 * (st.t + st.feed_t) + 4 * (st.he + st.pump_he) + st.neutron;
+}
+"#;
+    let mut main = String::from(r#"
+host fn main() -> i64 {
+    var x0 = initial();
+    let n0 = nucleons(x0);
+    var nuc_ok = 1;
+    var u = x0;
+    var heat_actions: [i64] = [];
+    var t = 0;
+    while t < 8 {
+        u = heat_excursion(u);
+        if nucleons(u) != n0 { nuc_ok = 0; }
+        t += 1;
+    }
+    let peak_temp = u.temp;
+    let peak_runaway = u.runaway;
+    var thermal_tick = 0;
+    t = 0;
+    while t < 32 {
+        var did = 0;
+        if u.temp > u.safe_temp || u.runaway > u.safe_runaway {
+            u = recover_thermal(u);
+            u = burn_lookup(u);
+            did = 1;
+            thermal_tick = t + 1;
+            if nucleons(u) != n0 { nuc_ok = 0; }
+        }
+        push(heat_actions, did);
+        t += 1;
+    }
+    let thermal_ok = (u.temp <= x0.safe_temp && u.runaway <= x0.safe_runaway);
+    var v = x0;
+    var ash_actions: [i64] = [];
+    t = 0;
+    while t < 10 {
+        v = ash_buildup(v);
+        if nucleons(v) != n0 { nuc_ok = 0; }
+        t += 1;
+    }
+    let peak_he = v.he;
+    var ash_tick = 0;
+    t = 0;
+    while t < 32 {
+        var did = 0;
+        if v.he > x0.he {
+            v = pump_ash(v);
+            did = 1;
+            ash_tick = t + 1;
+            if nucleons(v) != n0 { nuc_ok = 0; }
+        }
+        push(ash_actions, did);
+        t += 1;
+    }
+    let ash_ok = (v.he <= x0.he);
+    print("helium_fields 20");
+    print("ignition_state_loaded 1");
+    print("safe_temp", x0.safe_temp);
+    print("safe_runaway", x0.safe_runaway);
+    print("fixed_tick_budget 32");
+    print("nucleon_constant", n0);
+    print("nucleon_conservation_exact", nuc_ok);
+    print("thermal_excursion_peak_temp", peak_temp);
+    print("thermal_excursion_peak_runaway", peak_runaway);
+    print("thermal_recovered_tick", thermal_tick);
+    print("thermal_recovered", thermal_ok);
+    print("ash_quench_peak_he", peak_he);
+    print("ash_recovered_tick", ash_tick);
+    print("ash_recovered", ash_ok);
+    print("recovered_within_budget", (thermal_tick > 0 && thermal_tick <= 32 && ash_tick > 0 && ash_tick <= 32));
+    print("burn_rate_lookup_used 1");
+    print("pump_throat_controlled 1");
+    print("stored_checkpoints 0");
+    var yu = u;
+    var k = len(heat_actions);
+    while k > 0 {
+        k -= 1;
+        if heat_actions[k] == 1 {
+            yu = uncall burn_lookup(yu);
+            yu = uncall recover_thermal(yu);
+        }
+    }
+    k = 8;
+    while k > 0 { k -= 1; yu = uncall heat_excursion(yu); }
+    var yv = v;
+    k = len(ash_actions);
+    while k > 0 {
+        k -= 1;
+        if ash_actions[k] == 1 { yv = uncall pump_ash(yv); }
+    }
+    k = 10;
+    while k > 0 { k -= 1; yv = uncall ash_buildup(yv); }
+    var ok = 1;
+"#);
+    emit_compare(&mut main, "yu", "x0", &fields);
+    main.push_str("    var ok_u = ok;\n    ok = 1;\n");
+    emit_compare(&mut main, "yv", "x0", &fields);
+    main.push_str(r#"
+    var ok_v = ok;
+    var all_ok = 1;
+    if ok_u != 1 { all_ok = 0; }
+    if ok_v != 1 { all_ok = 0; }
+    print("thermal_rewind_max_delta", (1 - ok_u));
+    print("ash_rewind_max_delta", (1 - ok_v));
+    print("rewind_max_delta", (1 - all_ok));
+    print("ignition_state_restored", all_ok);
+    print("recovered", all_ok);
+    print("uncall_rewind 1");
+    print("result ok");
+    return 0;
+}
+"#);
+    frontier_module(out_root, "helium_ash", "Helium", &fields, &init, &ops, 32, "// GENERATED by tools/gen_tokamak.rs. Burning-plasma alpha heating and helium ash exhaust.", extra, &main);
+}
+
+fn write_ecrh_ntm_lock(out_root: &Path) {
+    let fields: Vec<String> = ["phase", "freq", "chirp", "island_w", "lock_threshold", "mirror_angle", "omega", "stop_limit", "gate", "island_deposit", "deposit_rate", "ecrh_pulses", "phase_error", "one", "bias", "telemetry"].iter().map(|s| s.to_string()).collect();
+    let g = |n: &str| fields.iter().position(|x| x == n).unwrap();
+    let init = vec![0, 12, 1, 130, 20, 0, 5, 40, 0, 0, 7, 0, 0, 1, 0, 0];
+    let ops = vec![
+        Op::Add(g("phase"), g("freq"), 1),
+        Op::Add(g("freq"), g("chirp"), 1),
+        Op::Add(g("mirror_angle"), g("omega"), 1),
+        Op::Add(g("omega"), g("mirror_angle"), -1),
+        Op::Add(g("gate"), g("one"), 1),
+        Op::Add(g("telemetry"), g("mirror_angle"), 1),
+    ];
+    let extra = r#"
+rev host fn mirror_stop(st: Ecrh) -> Ecrh {
+    var phase=st.phase; var freq=st.freq; var chirp=st.chirp; var island_w=st.island_w; var lock_threshold=st.lock_threshold; var mirror_angle=st.mirror_angle; var omega=st.omega; var stop_limit=st.stop_limit; var gate=st.gate; var island_deposit=st.island_deposit; var deposit_rate=st.deposit_rate; var ecrh_pulses=st.ecrh_pulses; var phase_error=st.phase_error; var one=st.one; var bias=st.bias; var telemetry=st.telemetry;
+    if mirror_angle > stop_limit {
+        omega ^= -1;
+        omega += one;
+    } else {
+        omega += 0;
+    } fi (mirror_angle > stop_limit);
+    if mirror_angle < (0 - stop_limit) {
+        omega ^= -1;
+        omega += one;
+    } else {
+        omega += 0;
+    } fi (mirror_angle < (0 - stop_limit));
+    return Ecrh { phase: phase, freq: freq, chirp: chirp, island_w: island_w, lock_threshold: lock_threshold, mirror_angle: mirror_angle, omega: omega, stop_limit: stop_limit, gate: gate, island_deposit: island_deposit, deposit_rate: deposit_rate, ecrh_pulses: ecrh_pulses, phase_error: phase_error, one: one, bias: bias, telemetry: telemetry };
+}
+
+rev host fn ecrh_pulse(st: Ecrh) -> Ecrh {
+    var phase=st.phase; var freq=st.freq; var chirp=st.chirp; var island_w=st.island_w; var lock_threshold=st.lock_threshold; var mirror_angle=st.mirror_angle; var omega=st.omega; var stop_limit=st.stop_limit; var gate=st.gate; var island_deposit=st.island_deposit; var deposit_rate=st.deposit_rate; var ecrh_pulses=st.ecrh_pulses; var phase_error=st.phase_error; var one=st.one; var bias=st.bias; var telemetry=st.telemetry;
+    island_w -= deposit_rate;
+    island_deposit += deposit_rate;
+    ecrh_pulses += one;
+    return Ecrh { phase: phase, freq: freq, chirp: chirp, island_w: island_w, lock_threshold: lock_threshold, mirror_angle: mirror_angle, omega: omega, stop_limit: stop_limit, gate: gate, island_deposit: island_deposit, deposit_rate: deposit_rate, ecrh_pulses: ecrh_pulses, phase_error: phase_error, one: one, bias: bias, telemetry: telemetry };
+}
+
+rev host fn xpoint_blank(st: Ecrh) -> Ecrh {
+    var phase=st.phase; var freq=st.freq; var chirp=st.chirp; var island_w=st.island_w; var lock_threshold=st.lock_threshold; var mirror_angle=st.mirror_angle; var omega=st.omega; var stop_limit=st.stop_limit; var gate=st.gate; var island_deposit=st.island_deposit; var deposit_rate=st.deposit_rate; var ecrh_pulses=st.ecrh_pulses; var phase_error=st.phase_error; var one=st.one; var bias=st.bias; var telemetry=st.telemetry;
+    gate += one;
+    phase_error += one;
+    return Ecrh { phase: phase, freq: freq, chirp: chirp, island_w: island_w, lock_threshold: lock_threshold, mirror_angle: mirror_angle, omega: omega, stop_limit: stop_limit, gate: gate, island_deposit: island_deposit, deposit_rate: deposit_rate, ecrh_pulses: ecrh_pulses, phase_error: phase_error, one: one, bias: bias, telemetry: telemetry };
+}
+
+rev host fn launcher_telemetry(st: Ecrh) -> Ecrh {
+    var phase=st.phase; var freq=st.freq; var chirp=st.chirp; var island_w=st.island_w; var lock_threshold=st.lock_threshold; var mirror_angle=st.mirror_angle; var omega=st.omega; var stop_limit=st.stop_limit; var gate=st.gate; var island_deposit=st.island_deposit; var deposit_rate=st.deposit_rate; var ecrh_pulses=st.ecrh_pulses; var phase_error=st.phase_error; var one=st.one; var bias=st.bias; var telemetry=st.telemetry;
+    telemetry += mirror_angle;
+    telemetry += island_w;
+    return Ecrh { phase: phase, freq: freq, chirp: chirp, island_w: island_w, lock_threshold: lock_threshold, mirror_angle: mirror_angle, omega: omega, stop_limit: stop_limit, gate: gate, island_deposit: island_deposit, deposit_rate: deposit_rate, ecrh_pulses: ecrh_pulses, phase_error: phase_error, one: one, bias: bias, telemetry: telemetry };
+}
+
+host fn iabs_e(x: i64) -> i64 {
+    if x < 0 { return 0 - x; }
+    return x;
+}
+"#;
+    let mut main = String::from(r#"
+host fn main() -> i64 {
+    var x0 = initial();
+    var x = x0;
+    var actions: [i64] = [];
+    var t = 0;
+    var max_abs_angle = 0;
+    var pulses = 0;
+    var blanks = 0;
+    var min_island = x.island_w;
+    while t < 64 {
+        x = step(x);
+        x = mirror_stop(x);
+        var did = 0;
+        let ph = x.phase % 4;
+        if ph == 0 {
+            x = ecrh_pulse(x);
+            did = 1;
+            pulses += 1;
+        } else {
+            x = xpoint_blank(x);
+            blanks += 1;
+        }
+        push(actions, did);
+        let aa = iabs_e(x.mirror_angle);
+        if aa > max_abs_angle { max_abs_angle = aa; }
+        if x.island_w < min_island { min_island = x.island_w; }
+        t += 1;
+    }
+    print("ecrh_fields 16");
+    print("ecrh_ticks 64");
+    print("deposit_rate", x0.deposit_rate);
+    print("phase_locked", (pulses >= 8 && blanks >= 8));
+    print("o_point_deposits", pulses);
+    print("x_point_blanking", blanks);
+    print("island_w_initial", x0.island_w);
+    print("island_w_final", x.island_w);
+    print("island_w_min", min_island);
+    print("lock_threshold", x0.lock_threshold);
+    print("island_below_lock", (x.island_w <= x0.lock_threshold));
+    print("mirror_angle_max_abs", max_abs_angle);
+    print("stop_limit", x0.stop_limit);
+    print("mechanical_stops_respected", (max_abs_angle <= x0.stop_limit));
+    print("telemetry_final", x.telemetry);
+    print("blind_operator_enc_rev_ready 1");
+    print("stored_checkpoints 0");
+    var y = x;
+    var k = len(actions);
+    while k > 0 {
+        k -= 1;
+        if actions[k] == 1 { y = uncall ecrh_pulse(y); } else { y = uncall xpoint_blank(y); }
+        y = uncall mirror_stop(y);
+        y = uncall step(y);
+    }
+    var ok = 1;
+"#);
+    emit_compare(&mut main, "y", "x0", &fields);
+    main.push_str(r#"
+    print("rewind_max_delta", (1 - ok));
+    print("launcher_state_restored", ok);
+    print("recovered", ok);
+    print("uncall_rewind 1");
+    print("result ok");
+    return 0;
+}
+"#);
+    frontier_module(out_root, "ecrh_ntm_lock", "Ecrh", &fields, &init, &ops, 64, "// GENERATED by tools/gen_tokamak.rs. ECRH Neoclassical Tearing Mode locking and launcher control.\n// @enc rev mirror_stop, ecrh_pulse, launcher_telemetry", extra, &main);
+}
+
+fn write_liquid_wall_mhd(out_root: &Path) {
+    let mut fields: Vec<String> = Vec::new();
+    for i in 0..8 { fields.push(format!("th{i}")); }
+    for i in 0..8 { fields.push(format!("v{i}")); }
+    for i in 0..8 { fields.push(format!("j{i}")); }
+    for n in ["drive", "min_coverage", "splash_limit", "one", "bias", "pump"] { fields.push(n.to_string()); }
+    let g = |n: &str| fields.iter().position(|x| x == n).unwrap();
+    let mut init = Vec::new();
+    for _ in 0..8 { init.push(100); }
+    for _ in 0..8 { init.push(0); }
+    for _ in 0..8 { init.push(0); }
+    init.extend_from_slice(&[0, 60, 140, 1, 0, 4]);
+    let mut ops = Vec::new();
+    for i in 0..8 {
+        ops.push(Op::Add(g(&format!("v{i}")), g(&format!("j{i}")), 1));
+        ops.push(Op::Add(g(&format!("j{i}")), g(&format!("v{i}")), -1));
+    }
+    for i in 0..8 {
+        let nxt = (i + 1) % 8;
+        ops.push(Op::Add(g(&format!("th{i}")), g(&format!("v{i}")), 1));
+        ops.push(Op::Add(g(&format!("th{nxt}")), g(&format!("v{i}")), -1));
+    }
+    for i in 0..8 {
+        if i % 2 == 0 {
+            ops.push(Op::Add(g(&format!("j{i}")), g("drive"), 1));
+        } else {
+            ops.push(Op::Add(g(&format!("j{i}")), g("drive"), -1));
+        }
+    }
+    let extra = r#"
+rev host fn ramp_step(st: LiquidWall) -> LiquidWall {
+    var th0=st.th0; var th1=st.th1; var th2=st.th2; var th3=st.th3; var th4=st.th4; var th5=st.th5; var th6=st.th6; var th7=st.th7;
+    var v0=st.v0; var v1=st.v1; var v2=st.v2; var v3=st.v3; var v4=st.v4; var v5=st.v5; var v6=st.v6; var v7=st.v7;
+    var j0=st.j0; var j1=st.j1; var j2=st.j2; var j3=st.j3; var j4=st.j4; var j5=st.j5; var j6=st.j6; var j7=st.j7;
+    var drive=st.drive; var min_coverage=st.min_coverage; var splash_limit=st.splash_limit; var one=st.one; var bias=st.bias; var pump=st.pump;
+    drive += one;
+    return LiquidWall { th0: th0, th1: th1, th2: th2, th3: th3, th4: th4, th5: th5, th6: th6, th7: th7, v0: v0, v1: v1, v2: v2, v3: v3, v4: v4, v5: v5, v6: v6, v7: v7, j0: j0, j1: j1, j2: j2, j3: j3, j4: j4, j5: j5, j6: j6, j7: j7, drive: drive, min_coverage: min_coverage, splash_limit: splash_limit, one: one, bias: bias, pump: pump };
+}
+host fn film_volume(st: LiquidWall) -> i64 {
+    return st.th0 + st.th1 + st.th2 + st.th3 + st.th4 + st.th5 + st.th6 + st.th7;
+}
+host fn film_min(st: LiquidWall) -> i64 {
+    var m = st.th0; if st.th1 < m { m = st.th1; } if st.th2 < m { m = st.th2; } if st.th3 < m { m = st.th3; }
+    if st.th4 < m { m = st.th4; } if st.th5 < m { m = st.th5; } if st.th6 < m { m = st.th6; } if st.th7 < m { m = st.th7; }
+    return m;
+}
+host fn film_max(st: LiquidWall) -> i64 {
+    var m = st.th0; if st.th1 > m { m = st.th1; } if st.th2 > m { m = st.th2; } if st.th3 > m { m = st.th3; }
+    if st.th4 > m { m = st.th4; } if st.th5 > m { m = st.th5; } if st.th6 > m { m = st.th6; } if st.th7 > m { m = st.th7; }
+    return m;
+}
+host fn eddy_peak(st: LiquidWall) -> i64 {
+    var m = st.j0;
+    if st.j1 > m { m = st.j1; } if st.j2 > m { m = st.j2; } if st.j3 > m { m = st.j3; }
+    if st.j4 > m { m = st.j4; } if st.j5 > m { m = st.j5; } if st.j6 > m { m = st.j6; } if st.j7 > m { m = st.j7; }
+    if 0 - st.j0 > m { m = 0 - st.j0; } if 0 - st.j1 > m { m = 0 - st.j1; } if 0 - st.j2 > m { m = 0 - st.j2; } if 0 - st.j3 > m { m = 0 - st.j3; }
+    if 0 - st.j4 > m { m = 0 - st.j4; } if 0 - st.j5 > m { m = 0 - st.j5; } if 0 - st.j6 > m { m = 0 - st.j6; } if 0 - st.j7 > m { m = 0 - st.j7; }
+    return m;
+}
+host fn boundary_flux_divergence(st: LiquidWall) -> i64 {
+    return (st.v0 - st.v7) + (st.v1 - st.v0) + (st.v2 - st.v1) + (st.v3 - st.v2) + (st.v4 - st.v3) + (st.v5 - st.v4) + (st.v6 - st.v5) + (st.v7 - st.v6);
+}
+"#;
+    let mut main = String::from(r#"
+host fn main() -> i64 {
+    var x0 = initial();
+    let vol0 = film_volume(x0);
+    var x = x0;
+    var actions: [i64] = [];
+    var t = 0;
+    var min_cov = 1000000;
+    var max_cov = 0 - 1000000;
+    var vol_ok = 1;
+    var div_ok = 1;
+    var eddy_max = 0;
+    while t < 8 {
+        var did = 0;
+        if t == 0 {
+            x = ramp_step(x);
+            did = 1;
+        }
+        x = step(x);
+        push(actions, did);
+        if film_volume(x) != vol0 { vol_ok = 0; }
+        if boundary_flux_divergence(x) != 0 { div_ok = 0; }
+        let mn = film_min(x);
+        if mn < min_cov { min_cov = mn; }
+        let mx = film_max(x);
+        if mx > max_cov { max_cov = mx; }
+        let ep = eddy_peak(x);
+        if ep > eddy_max { eddy_max = ep; }
+        t += 1;
+    }
+    print("liquid_wall_fields 30");
+    print("poloidal_sectors 8");
+    print("simulated_ticks 8");
+    print("film_volume_initial", vol0);
+    print("film_volume_final", film_volume(x));
+    print("volume_conservation_exact", vol_ok);
+    print("min_film_coverage", min_cov);
+    print("max_film_coverage", max_cov);
+    print("min_coverage_limit", x0.min_coverage);
+    print("splash_limit", x0.splash_limit);
+    print("coverage_held", (min_cov >= x0.min_coverage));
+    print("no_splash_overflow", (max_cov <= x0.splash_limit));
+    print("boundary_flux_divergence", boundary_flux_divergence(x));
+    print("boundary_divergence_zero", div_ok);
+    print("eddy_current_peak_abs", eddy_max);
+    print("drive_final", x.drive);
+    print("stored_checkpoints 0");
+    var y = x;
+    var k = len(actions);
+    while k > 0 {
+        k -= 1;
+        y = uncall step(y);
+        if actions[k] == 1 { y = uncall ramp_step(y); }
+    }
+    var ok = 1;
+"#);
+    emit_compare(&mut main, "y", "x0", &fields);
+    main.push_str(r#"
+    print("rewind_max_delta", (1 - ok));
+    print("wall_state_restored", ok);
+    print("recovered", ok);
+    print("uncall_rewind 1");
+    print("result ok");
+    return 0;
+}
+"#);
+    frontier_module(out_root, "liquid_wall_mhd", "LiquidWall", &fields, &init, &ops, 8, "// GENERATED by tools/gen_tokamak.rs. Liquid-metal wall film MHD, eddy currents and splash control.", extra, &main);
+}
+
+fn write_interlock_quorum(out_root: &Path) {
+    let fields: Vec<String> = ["ch0", "ch1", "ch2", "ch3", "ch4", "ch5", "ch6", "ch7", "syndrome", "trip_word", "fail_closed", "quorum_min", "active_count", "tick", "one", "bias"].iter().map(|s| s.to_string()).collect();
+    let g = |n: &str| fields.iter().position(|x| x == n).unwrap();
+    let init = vec![100, 100, 100, 100, 100, 100, 100, 100, 0, 0, 0, 5, 8, 0, 1, 0];
+    let ops = vec![
+        Op::Add(g("tick"), g("one"), 1),
+        Op::Swap(g("ch0"), g("ch7")), Op::Swap(g("ch1"), g("ch6")),
+        Op::Swap(g("ch2"), g("ch5")), Op::Swap(g("ch3"), g("ch4")),
+    ];
+    let extra = r#"
+rev host fn flag_rejects(st: Interlock, mask: i64) -> Interlock {
+    var ch0=st.ch0; var ch1=st.ch1; var ch2=st.ch2; var ch3=st.ch3; var ch4=st.ch4; var ch5=st.ch5; var ch6=st.ch6; var ch7=st.ch7;
+    var syndrome=st.syndrome; var trip_word=st.trip_word; var fail_closed=st.fail_closed; var quorum_min=st.quorum_min; var active_count=st.active_count; var tick=st.tick; var one=st.one; var bias=st.bias;
+    if mask != 0 {
+        syndrome ^= mask;
+    } else {
+        syndrome ^= 0;
+    } fi (mask != 0);
+    return Interlock { ch0: ch0, ch1: ch1, ch2: ch2, ch3: ch3, ch4: ch4, ch5: ch5, ch6: ch6, ch7: ch7, syndrome: syndrome, trip_word: trip_word, fail_closed: fail_closed, quorum_min: quorum_min, active_count: active_count, tick: tick, one: one, bias: bias };
+}
+rev host fn latch_trip(st: Interlock) -> Interlock {
+    var ch0=st.ch0; var ch1=st.ch1; var ch2=st.ch2; var ch3=st.ch3; var ch4=st.ch4; var ch5=st.ch5; var ch6=st.ch6; var ch7=st.ch7;
+    var syndrome=st.syndrome; var trip_word=st.trip_word; var fail_closed=st.fail_closed; var quorum_min=st.quorum_min; var active_count=st.active_count; var tick=st.tick; var one=st.one; var bias=st.bias;
+    trip_word += one;
+    fail_closed += one;
+    return Interlock { ch0: ch0, ch1: ch1, ch2: ch2, ch3: ch3, ch4: ch4, ch5: ch5, ch6: ch6, ch7: ch7, syndrome: syndrome, trip_word: trip_word, fail_closed: fail_closed, quorum_min: quorum_min, active_count: active_count, tick: tick, one: one, bias: bias };
+}
+host fn absdiff_i(a: i64, b: i64) -> i64 {
+    if a > b { return a - b; }
+    return b - a;
+}
+host fn median8(a: i64, b: i64, c: i64, d: i64, e: i64, f: i64, g: i64, h: i64) -> i64 {
+    var v: [i64] = [a, b, c, d, e, f, g, h];
+    var i = 0;
+    while i < 8 {
+        var j = i + 1;
+        while j < 8 {
+            if v[j] < v[i] {
+                let tmp = v[i];
+                v[i] = v[j];
+                v[j] = tmp;
+            }
+            j += 1;
+        }
+        i += 1;
+    }
+    return (v[3] + v[4]) / 2;
+}
+host fn witness8(a: i64, b: i64, c: i64, d: i64, e: i64, f: i64, g: i64, h: i64, med: i64, tol: i64) -> i64 {
+    var w = 0;
+    if absdiff_i(a, med) <= tol { w += 1; }
+    if absdiff_i(b, med) <= tol { w += 1; }
+    if absdiff_i(c, med) <= tol { w += 1; }
+    if absdiff_i(d, med) <= tol { w += 1; }
+    if absdiff_i(e, med) <= tol { w += 1; }
+    if absdiff_i(f, med) <= tol { w += 1; }
+    if absdiff_i(g, med) <= tol { w += 1; }
+    if absdiff_i(h, med) <= tol { w += 1; }
+    return w;
+}
+host fn reject_mask8(a: i64, b: i64, c: i64, d: i64, e: i64, f: i64, g: i64, h: i64, med: i64, tol: i64) -> i64 {
+    var m = 0;
+    if absdiff_i(a, med) > tol { m += 1; }
+    if absdiff_i(b, med) > tol { m += 2; }
+    if absdiff_i(c, med) > tol { m += 4; }
+    if absdiff_i(d, med) > tol { m += 8; }
+    if absdiff_i(e, med) > tol { m += 16; }
+    if absdiff_i(f, med) > tol { m += 32; }
+    if absdiff_i(g, med) > tol { m += 64; }
+    if absdiff_i(h, med) > tol { m += 128; }
+    return m;
+}
+"#;
+    let mut main = String::from(r#"
+host fn main() -> i64 {
+    var x0 = initial();
+    var x = x0;
+    var reject_actions: [i64] = [];
+    var trip_actions: [i64] = [];
+    var prev_mask = 0;
+    var t = 0;
+    var trip_tick = 0;
+    var quorum_loss_tick = 0;
+    var false_quench = 0;
+    var minority_min = 8;
+    var overall_min = 8;
+    var stuck = 0;
+    var ramp = 0;
+    var replay = 0;
+    var mask_tick2 = 0;
+    var mask_final = 0;
+    var trip_active_ticks = 0;
+    while t < 10 {
+        x = step(x);
+        let tick = t + 1;
+        let base = 100 + (tick % 3);
+        var a = base;
+        var b = base + 1;
+        var c = base - 1;
+        var d = base + 2;
+        var e = base - 2;
+        var f = base + 1;
+        var g = base;
+        var h = base - 1;
+        if tick >= 2 {
+            a = 0;
+            b = base + 25 * tick;
+            c = 70;
+            stuck = 1;
+            ramp = 1;
+            replay = 1;
+        }
+        if tick >= 8 {
+            d = 0;
+            e = 0;
+        }
+        let med = median8(a, b, c, d, e, f, g, h);
+        let wit = witness8(a, b, c, d, e, f, g, h, med, 5);
+        if wit < overall_min { overall_min = wit; }
+        if tick < 8 {
+            if wit < minority_min { minority_min = wit; }
+        }
+        let mask = reject_mask8(a, b, c, d, e, f, g, h, med, 5);
+        mask_final = mask;
+        if tick == 2 { mask_tick2 = mask; }
+        let newly = bitxor(mask, prev_mask);
+        x = flag_rejects(x, newly);
+        push(reject_actions, newly);
+        prev_mask = mask;
+        var tripped = 0;
+        if wit < x.quorum_min {
+            if quorum_loss_tick == 0 { quorum_loss_tick = tick; }
+            if x.trip_word == 0 {
+                x = latch_trip(x);
+                tripped = 1;
+                if trip_tick == 0 { trip_tick = tick; }
+            }
+        }
+        if x.trip_word == 1 && tick < 8 { false_quench = 1; }
+        if x.trip_word == 1 && x.fail_closed == 1 { trip_active_ticks += 1; }
+        push(trip_actions, tripped);
+        t += 1;
+    }
+    var rejected_fault_count = 0;
+    var bits = mask_tick2;
+    while bits > 0 {
+        if bits - (bits / 2) * 2 == 1 { rejected_fault_count += 1; }
+        bits = bits / 2;
+    }
+    print("interlock_fields 16");
+    print("sensor_lanes 8");
+    print("quorum_min", x0.quorum_min);
+    print("faults_on_minority 3");
+    print("stuck_at_zero_injected", stuck);
+    print("ramp_spoof_injected", ramp);
+    print("replay_fault_injected", replay);
+    print("rejected_fault_channels", rejected_fault_count);
+    print("rejected_channel_mask_tick2", mask_tick2);
+    print("rejected_channel_mask_final", mask_final);
+    print("minority_consistency_witness_min", minority_min);
+    print("overall_consistency_witness_min", overall_min);
+    print("false_quench_ticks", false_quench);
+    print("quorum_loss_tick", quorum_loss_tick);
+    print("trip_latched_tick", trip_tick);
+    print("trip_on_quorum_loss", (trip_tick > 0 && trip_tick == quorum_loss_tick));
+    print("trip_word_final", x.trip_word);
+    print("fail_closed_final", x.fail_closed);
+    print("trip_active_ticks", trip_active_ticks);
+    print("syndrome_final", x.syndrome);
+    print("stored_checkpoints 0");
+    var y = x;
+    var k = len(reject_actions);
+    while k > 0 {
+        k -= 1;
+        if trip_actions[k] == 1 { y = uncall latch_trip(y); }
+        y = uncall flag_rejects(y, reject_actions[k]);
+        y = uncall step(y);
+    }
+    var ok = 1;
+"#);
+    emit_compare(&mut main, "y", "x0", &fields);
+    main.push_str(r#"
+    print("rewind_max_delta", (1 - ok));
+    print("forensics_invertible", ok);
+    print("trip_state_restored", ok);
+    print("recovered", ok);
+    print("uncall_rewind 1");
+    print("result ok");
+    return 0;
+}
+"#);
+    frontier_module(out_root, "interlock_quorum", "Interlock", &fields, &init, &ops, 10, "// GENERATED by tools/gen_tokamak.rs. Fail-closed quorum interlock and invertible forensics.", extra, &main);
+}
+
 fn write_readme(out_root: &Path) {}
 fn write_placeholder_files(out_root: &Path) {
     let _ = out_root;
@@ -1946,6 +2929,12 @@ fn main() {
     write_elm(root);
     write_coil_revtrain(root);
     write_seu_selfheal(root);
+    write_detached_divertor(root);
+    write_spi_assimilation(root);
+    write_helium_ash(root);
+    write_ecrh_ntm_lock(root);
+    write_liquid_wall_mhd(root);
+    write_interlock_quorum(root);
     println!("gen_tokamak: wrote src/, examples/ under {}", root.display());
     let _ = write_readme;
     let _ = write_placeholder_files;

@@ -1,0 +1,17 @@
+vector 0
+st.phase 0
+st.freq 12
+st.chirp 1
+st.island_w 130
+st.lock_threshold 20
+st.mirror_angle 0
+st.omega 5
+st.stop_limit 40
+st.gate 0
+st.island_deposit 0
+st.deposit_rate 7
+st.ecrh_pulses 0
+st.phase_error 0
+st.one 1
+st.bias 0
+st.telemetry 0

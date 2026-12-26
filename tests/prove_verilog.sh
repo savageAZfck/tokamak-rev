@@ -8,6 +8,12 @@ entries=(
   "src/runaway_alfven.cy step examples/runaway_alfven_step.vec examples/runaway_alfven_step_vm.cy runaway_alfven"
   "src/tokamap_symplectic.cy step examples/tokamap_symplectic_step.vec examples/tokamap_symplectic_step_vm.cy tokamap_symplectic"
   "src/reactor_core.cy reactor_tick examples/reactor_core_reactor_tick.vec examples/reactor_core_reactor_tick_vm.cy reactor_core"
+  "src/detached_divertor.cy step examples/detached_divertor_step.vec examples/detached_divertor_step_vm.cy detached_divertor"
+  "src/spi_assimilation.cy step examples/spi_assimilation_step.vec examples/spi_assimilation_step_vm.cy spi_assimilation"
+  "src/helium_ash.cy step examples/helium_ash_step.vec examples/helium_ash_step_vm.cy helium_ash"
+  "src/ecrh_ntm_lock.cy step examples/ecrh_ntm_lock_step.vec examples/ecrh_ntm_lock_step_vm.cy ecrh_ntm_lock"
+  "src/liquid_wall_mhd.cy step examples/liquid_wall_mhd_step.vec examples/liquid_wall_mhd_step_vm.cy liquid_wall_mhd"
+  "src/interlock_quorum.cy step examples/interlock_quorum_step.vec examples/interlock_quorum_step_vm.cy interlock_quorum"
 )
 for e in "${entries[@]}"; do
   read -r src fn vec vm tag <<< "$e"

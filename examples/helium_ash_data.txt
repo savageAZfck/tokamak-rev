@@ -1,0 +1,47 @@
+name helium_ash
+lanes 20
+ticks 32
+field 0 d
+field 1 t
+field 2 he
+field 3 neutron
+field 4 feed_d
+field 5 feed_t
+field 6 pump_he
+field 7 alpha
+field 8 fast_alpha
+field 9 temp
+field 10 runaway
+field 11 ash_load
+field 12 pump_gain
+field 13 burn_gain
+field 14 safe_temp
+field 15 safe_runaway
+field 16 heat_gain
+field 17 cool_gain
+field 18 one
+field 19 bias
+matrix
+1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+0 0 1 0 0 0 0 0 0 0 0 0 -1 0 0 0 0 0 1 0
+0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0
+0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 -1 0
+0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 -1 0
+0 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 1 0
+0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 1 0
+0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1
+extra 0
+init
+120 120 50 0 100 100 0 100 0 60 0 50 4 1 80 20 10 6 1 0
