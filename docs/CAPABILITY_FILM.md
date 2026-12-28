@@ -12,7 +12,7 @@ The **Tokamak-Rev 4K Capability Film** is a 48-second overview of the reversible
 | Scene design | 3840x2160 vector scene |
 | Render pipeline | Video editor export at 1920x1080, Lanczos resample to 3840x2160, 10-bit HEVC encode |
 
-The film is edited in the Freebuff video editor and exported at 1920x1080. The UHD master is produced from that export with a high-quality Lanczos resample to 3840x2160 and a 10-bit HEVC encode. No third-party footage is used.
+The film is edited in a video editor and exported at 1920x1080. The UHD master is produced from that export with a high-quality Lanczos resample to 3840x2160 and a 10-bit HEVC encode. No third-party footage is used.
 
 ## Chapters
 
@@ -71,7 +71,7 @@ The music runs continuously under every chapter. Sound effects mark the chapter 
 
 ## Editing and export
 
-The source is the edited video artifact titled "Tokamak-Rev 4K Capability Film" in Freebuff. It uses six timed groups, a 3840x2160 scene, 30 fps, vector typography (Space Grotesk, Inter, JetBrains Mono), a stacked waveform built from the real shot window, and four audio tracks.
+The source is the edited video artifact titled "Tokamak-Rev 4K Capability Film". It uses six timed groups, a 3840x2160 scene, 30 fps, vector typography (Space Grotesk, Inter, JetBrains Mono), a stacked waveform built from the real shot window, and four audio tracks.
 
 To refresh the film after a new proof result:
 
